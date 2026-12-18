@@ -12,8 +12,8 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        // Updates downloaded and installed from inside the app.
-        registerPlugin(ApkUpdaterPlugin.class);
+        // The website's build adds its own updater; the Play build none.
+        StorePlugins.register(this);
         super.onCreate(savedInstanceState);
         immersive();
     }

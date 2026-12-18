@@ -19,7 +19,7 @@ const page = (title, body) => `<!doctype html>
   h2 { font-size: 28px; color: #13284f; margin: 0; } h3 { color: #13284f; margin: 26px 0 6px; font-size: 18px; }
   .legal-date { color: #6a7387; font-size: 14px; } a { color: #1a4fa8; }
 </style></head>
-<body><header><a href="/">NVGR CASINO</a><nav><a href="/terms.html">Terms of Service</a><a href="/privacy.html">Privacy Policy</a></nav></header>
+<body><header><a href="/">NVGR CASINO</a><nav><a href="/terms.html">Terms of Service</a><a href="/privacy.html">Privacy Policy</a><a href="/delete-account.html">Delete your account</a></nav></header>
 <main>${body}</main></body></html>
 `;
 mkdirSync('public', { recursive: true });

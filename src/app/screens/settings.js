@@ -11,6 +11,7 @@ import { IN_APP } from '../../platform.js';
 import * as S from '../session.js';
 import * as Sfx from '../../scene/sfx.js';
 import { openLegal } from '../legal.js';
+import { deleteMyAccount, signInKind } from '../deleteAccount.js';
 
 const FEEDBACK_EMAIL = 'feedback@nvgrcasino.com';
 const BUILD = Number(import.meta.env.VITE_APP_BUILD) || 0;
@@ -18,7 +19,7 @@ const BUILD = Number(import.meta.env.VITE_APP_BUILD) || 0;
 let st = null;   // { kind, note, busy }
 
 export function openSettings() {
-  st = { kind: 'bug', note: '', busy: false };
+  st = { kind: 'bug', note: '', busy: false, del: false, delBusy: false, delNote: '' };
   draw();
 }
 export function closeSettings() {
@@ -48,6 +49,7 @@ function html() {
             <span><b>${esc(S.session.name || 'Player')}</b><small>${guest ? 'Playing as a guest: your chips stay on this device.' : 'Signed in: your chips follow you to every device.'}</small></span>
             <button class="pf-btn ghost" data-st="signout">Sign out</button>
           </div>
+          ${st.del ? deleteHtml() : '<button class="st-link st-delete" data-st="del">Delete account</button>'}
         </section>
         <section class="st-section">
           <h3>Help us improve</h3>
@@ -62,6 +64,23 @@ function html() {
       </div>
       <p class="st-version">NVGR Casino${BUILD ? ` · version 1.0.${BUILD}` : ''} · <button class="st-link" data-st-legal="terms">Terms of Service</button> · <button class="st-link" data-st-legal="privacy">Privacy Policy</button></p>
     </div>`;
+}
+
+function deleteHtml() {
+  const kind = signInKind();
+  const how = kind === 'password' ? 'Enter your password to confirm.'
+    : kind === 'google' ? 'You will be asked to confirm with your Google account.' : '';
+  return `
+          <div class="st-del" role="alertdialog" aria-label="Delete account">
+            <b>Delete your account permanently?</b>
+            <p>Your chips, level, profile, friends and messages will be removed for good. This cannot be undone. ${how}</p>
+            ${kind === 'password' ? '<input class="st-pass" id="stPass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">' : ''}
+            ${st.delNote ? `<p class="st-del-note">${esc(st.delNote)}</p>` : ''}
+            <div class="st-del-actions">
+              <button class="pf-btn ghost" data-st="delcancel" ${st.delBusy ? 'disabled' : ''}>Keep my account</button>
+              <button class="pf-btn danger" data-st="delgo" ${st.delBusy ? 'disabled' : ''}>${st.delBusy ? 'Deleting…' : 'Delete permanently'}</button>
+            </div>
+          </div>`;
 }
 
 function draw() {
@@ -99,6 +118,20 @@ async function onClick(e) {
   const d = t.dataset;
   if (d.st === 'close') return closeSettings();
   if (d.st === 'signout') { closeSettings(); return S.doSignOut(); }
+  if (d.st === 'del') { st.del = true; st.delNote = ''; return draw(); }
+  if (d.st === 'delcancel') { st.del = false; st.delNote = ''; return draw(); }
+  if (d.st === 'delgo') {
+    const pass = document.getElementById('stPass');
+    st.delBusy = true; st.delNote = ''; draw();
+    try {
+      await deleteMyAccount(pass ? pass.value : '');
+      closeSettings();
+    } catch (err) {
+      if (!st) return;
+      st.delBusy = false; st.delNote = err.message; draw();
+    }
+    return;
+  }
   if (d.stToggle === 'music') { Sfx.setMusicOn(!Sfx.isMusicOn()); return draw(); }
   if (d.stToggle === 'sound') { Sfx.setSoundOn(!Sfx.isSoundOn()); return draw(); }
   if (d.stKind) { st.kind = d.stKind; st.note = ''; return draw(); }

@@ -2,7 +2,7 @@
 // app (legal.js shows them) and the website (scripts/legal-pages.mjs writes
 // them out as pages).
 
-export const LEGAL_UPDATED = '16 November 2026';
+export const LEGAL_UPDATED = '18 December 2026';
 export const LEGAL_CONTACT = 'feedback@nvgrcasino.com';
 
 export const TERMS = `
@@ -35,7 +35,7 @@ export const TERMS = `
 <p>NVGR Casino is in a public test phase. Features may change, be added or be removed, and the service may be interrupted or unavailable at times. We may update the app; some updates may be needed to keep playing.</p>
 
 <h3>9. Ending your use</h3>
-<p>You may stop using NVGR Casino at any time and ask us to delete your account (see the Privacy Policy). We may suspend or close an account that breaks these terms or puts other players or the service at risk. When an account is closed its chips and rewards are lost.</p>
+<p>You may stop using NVGR Casino at any time and delete your account in Settings or ask us to (see the Privacy Policy). We may suspend or close an account that breaks these terms or puts other players or the service at risk. When an account is closed its chips and rewards are lost.</p>
 
 <h3>10. Disclaimers and liability</h3>
 <p>NVGR Casino is provided "as is" and "as available", without warranties of any kind, to the extent the law allows. To the extent the law allows, we are not liable for indirect or consequential losses, or for loss of virtual chips, data or progress. Nothing in these terms limits rights you have under the law that cannot be limited.</p>
@@ -73,10 +73,10 @@ export const PRIVACY = `
 <p>We use Google Firebase (Authentication and Realtime Database) to sign you in and store game data, and Google Sign-In if you choose it. Our website is hosted on GitHub Pages, with its domain served through Cloudflare. These providers process information on our behalf under their own security and privacy terms, and may process it in countries other than yours.</p>
 
 <h3>5. How long we keep it</h3>
-<p>We keep your information while your account is active. If you ask us to delete your account, we delete your account data within 30 days, except where we must keep something to meet a legal obligation. Guest accounts that are never used again may be deleted after a period of inactivity.</p>
+<p>We keep your information while your account is active. When you delete your account in the app (Settings, then Delete account), it is deleted straight away. If you ask us by email to delete it, we delete your account data within 30 days, except where we must keep something to meet a legal obligation. Guest accounts that are never used again may be deleted after a period of inactivity.</p>
 
 <h3>6. Your choices and rights</h3>
-<p>You can change your display name and profile picture, turn voice chat off, and stop using NVGR Casino at any time. You can ask us for a copy of your information, to correct it, or to delete your account by writing to <a href="mailto:${LEGAL_CONTACT}">${LEGAL_CONTACT}</a> from the email linked to your account (or, for a guest, telling us your display name). Depending on where you live you may have further rights under data protection law.</p>
+<p>You can change your display name and profile picture, turn voice chat off, and stop using NVGR Casino at any time. You can ask us for a copy of your information, to correct it, or to delete your account (you can also delete it yourself in Settings, under Account) by writing to <a href="mailto:${LEGAL_CONTACT}">${LEGAL_CONTACT}</a> from the email linked to your account (or, for a guest, telling us your display name). Depending on where you live you may have further rights under data protection law.</p>
 
 <h3>7. Children</h3>
 <p>NVGR Casino is not meant for anyone under 18. We do not knowingly collect information from children. If you believe a child has an account, please contact us and we will delete it.</p>

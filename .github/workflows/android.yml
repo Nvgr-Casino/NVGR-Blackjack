@@ -21,12 +21,12 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
@@ -47,12 +47,12 @@ jobs:
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
             echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
-            echo "GRADLE_TASK=assembleRelease" >> "$GITHUB_ENV"
-            echo "APK_PATH=android/app/build/outputs/apk/release/app-release.apk" >> "$GITHUB_ENV"
+            echo "GRADLE_TASK=assembleSiteRelease" >> "$GITHUB_ENV"
+            echo "APK_PATH=android/app/build/outputs/apk/site/release/app-site-release.apk" >> "$GITHUB_ENV"
           else
             echo "::warning::No ANDROID_KEYSTORE_BASE64 secret: building a debug-signed APK."
-            echo "GRADLE_TASK=assembleDebug" >> "$GITHUB_ENV"
-            echo "APK_PATH=android/app/build/outputs/apk/debug/app-debug.apk" >> "$GITHUB_ENV"
+            echo "GRADLE_TASK=assembleSiteDebug" >> "$GITHUB_ENV"
+            echo "APK_PATH=android/app/build/outputs/apk/site/debug/app-site-debug.apk" >> "$GITHUB_ENV"
           fi
 
       - name: Build
@@ -76,3 +76,31 @@ jobs:
           gh release upload android NVGR-Casino.apk --clobber
           gh release delete-asset android Golden-Ace-Casino.apk -y 2>/dev/null || true
           gh release edit android --title "NVGR Casino for Android" --notes "NVGR Casino: version 1.0.${{ github.run_number }}, built from ${GITHUB_SHA::7}. Download NVGR-Casino.apk on your Android phone and open it to install."
+
+      # The Google Play bundle: the same app built for the Play Store (no
+      # updater of its own, no permission to install packages), signed with
+      # the same key, which Play uses as the upload key. Kept with this run
+      # as "NVGR-Casino-play" to download and upload in Play Console.
+      - name: Google Play bundle
+        if: env.ANDROID_KEYSTORE_FILE != ''
+        env:
+          VITE_APP_BUILD: ${{ github.run_number }}
+          VITE_STORE: play
+          APP_VERSION_CODE: ${{ github.run_number }}
+          APP_VERSION_NAME: 1.0.${{ github.run_number }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          npm run build:app
+          npx cap sync android
+          cd android && ./gradlew bundlePlayRelease --no-daemon
+          cp app/build/outputs/bundle/playRelease/app-play-release.aab "$GITHUB_WORKSPACE/NVGR-Casino-1.0.${{ github.run_number }}.aab"
+
+      - name: Keep the Play bundle
+        if: env.ANDROID_KEYSTORE_FILE != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: NVGR-Casino-play
+          path: NVGR-Casino-1.0.${{ github.run_number }}.aab
+          retention-days: 90

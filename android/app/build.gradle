@@ -32,6 +32,15 @@ android {
             }
         }
     }
+    // Two builds of the same app. "site": the APK downloaded from
+    // nvgrcasino.com, which updates itself. "play": the bundle uploaded to
+    // Google Play, which the Play Store updates (no updater, no permission
+    // to install packages).
+    flavorDimensions = ["store"]
+    productFlavors {
+        site { dimension "store" }
+        play { dimension "store" }
+    }
     buildTypes {
         release {
             if (System.getenv("ANDROID_KEYSTORE_FILE")) signingConfig signingConfigs.release

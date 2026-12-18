@@ -14,6 +14,9 @@ const RELEASE_API = 'https://api.github.com/repos/Nvgr-Casino/NVGR-Blackjack/rel
 // Set by the Android build (the workflow's run number); empty elsewhere.
 const THIS_BUILD = Number(import.meta.env.VITE_APP_BUILD) || 0;
 const SNOOZE_KEY = 'nvgr-update-snoozed';
+// The Google Play build is updated by the Play Store alone (Play forbids an
+// app updating itself), so it never looks for or offers a download.
+const FROM_STORE = import.meta.env.VITE_STORE === 'play';
 
 function snoozed(build) {
   try { return localStorage.getItem(SNOOZE_KEY) === String(build); } catch { return false; }
@@ -108,7 +111,7 @@ function watch() {
 }
 
 export async function checkForAppUpdate() {
-  if (!IN_APP || !THIS_BUILD) return;
+  if (!IN_APP || !THIS_BUILD || FROM_STORE) return;
   watch();
   lastCheck = Date.now();
   try {
