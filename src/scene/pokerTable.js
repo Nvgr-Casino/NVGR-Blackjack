@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { weaveFelt } from './procedural.js';
+import { PHONE_LITE } from '../platform.js';
 import { FLOOR_Y, m } from './scale.js';
 import { BRASS, LEATHER, FELT_THEMES, feltTheme, createBurlTexture, createWoodTexture } from './table.js';
 import { drawCasinoCrest } from './crest.js';
@@ -336,6 +338,8 @@ export function createPokerTable() {
   const uv = feltGeo.attributes.uv;
   for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / LENGTH + 0.5, 1 - (pos.getY(i) / WIDTH + 0.5));
   const feltMat = new THREE.MeshLambertMaterial({ map: createPokerFelt('green'), side: THREE.DoubleSide });
+  // The cloth's weave (procedural.js), except on a phone's browser.
+  if (!PHONE_LITE) weaveFelt(feltMat);
   let feltKey = 'green';
   let feltLayout = 'holdem';
   group.userData.setFeltTheme = (key, layout = 'holdem') => {

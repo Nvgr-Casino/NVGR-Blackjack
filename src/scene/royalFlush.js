@@ -801,6 +801,8 @@ export const ROYAL_FLUSH = {
   floorRadius: SOLID,
   floorPx: 2048, floorRepeat: 1,
   paintFloor: paintObsidian,
+  // How polished the floor is: the strength of its reflection (reflectiveFloor.js).
+  gloss: 0.5,
   wall: { style: 'lacquer', base: 0x17171b, trim: 0xc9a86a, skirting: 0x08080a },
   floor: { style: 'marble', base: 0x121116, pattern: 0xd9d2c3 },
   cove: 0xd8b878, diffuser: 0xc8aa80, accent: 0xd8b46e, washAlpha: 0,

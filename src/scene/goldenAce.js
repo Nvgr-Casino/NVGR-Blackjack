@@ -768,6 +768,8 @@ export const GOLDEN_ACE = {
   paintWall: (ctx, d) => paintDecoWall(ctx, d),
   floorPx: 1024, floorRepeat: 72 / m(1.2),
   paintFloor: paintDecoFloor,
+  // How polished the floor is: the strength of its reflection (reflectiveFloor.js).
+  gloss: 0.42,
   accent: 0xd4af5a, cove: 0xffd8a0, diffuser: 0xfff0d2, washAlpha: 0,
   wall: { style: 'panels', base: 0x0c0c0e, wainscot: 0x060606, rail: 0xc9a24f, skirting: 0x060606 },
   floor: { style: 'marble', base: 0x0e0e10, pattern: 0xe6e2da },

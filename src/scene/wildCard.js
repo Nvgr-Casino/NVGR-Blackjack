@@ -864,6 +864,8 @@ export const WILD_CARD = {
   paintWall: (ctx, d) => paintSalonWall(ctx, d),
   floorPx: 1024, floorRepeat: 72 / m(0.9),
   paintFloor: paintParquet,
+  // How polished the floor is: the strength of its reflection (reflectiveFloor.js).
+  gloss: 0.17,
   accent: 0xd4af5a, cove: 0xd4af5a, diffuser: 0xfff0d2, washAlpha: 0,
   wall: { style: 'panels', base: 0xe6dcc6, wainscot: 0xe6dcc6, rail: 0xd4af5a, skirting: 0x3a2412 },
   floor: { style: 'wood', base: 0x8a5a2e, pattern: 0x6e4420 },

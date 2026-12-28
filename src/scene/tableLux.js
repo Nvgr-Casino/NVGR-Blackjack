@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { glowGain } from './emissive.js';
 import { FLOOR_Y, m } from './scale.js';
 
 // What makes both tables the house's own, over and above wood, leather and
@@ -74,7 +75,7 @@ export function addTableGlow(group, { footOuter, footInner, w, d, cx = 0, cz = 0
   pool.position.set(cx, FLOOR_Y + 0.012, cz);
   pool.renderOrder = 1;
   group.add(pool);
-  group.userData.setGlow = (color) => { glowMat.color.setHex(color); poolMat.color.setHex(color); };
+  group.userData.setGlow = (color) => { glowMat.color.setHex(color).multiplyScalar(Math.min(glowGain(), 1.5)); poolMat.color.setHex(color); };
 }
 
 /** Lacquer for a pedestal: black with a deep sheen. */

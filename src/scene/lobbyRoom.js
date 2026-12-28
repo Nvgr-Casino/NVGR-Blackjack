@@ -23,17 +23,17 @@ export const LOBBY_THEME = {
   name: 'Lobby',
   tableGlow: 0xffd896,
   light: {
-    sky: 0xd8e0f8, ground: 0x182848, fill: 1.0,
+    sky: 0xf0e0e3, ground: 0x3a1820, fill: 1.0,
     key: 0xffe4c0, keyPower: 120,
     wash: 0xffcf9a, washPower: 18,
-    fog: 0x0a1a48, fogNear: 30, fogFar: 85,
+    fog: 0x390d16, fogNear: 30, fogFar: 85,
   },
 };
 
 // The floor: a casino carpet, as the grand rooms have under their tables.
 // Deep charcoal, a fine gold lattice, a gold rosette where its lines cross
-// and a small navy medallion in each diamond; woven fibre in it. Charcoal
-// and gold sit with the room's navy where a red fought it. One tile,
+// and a small maroon medallion in each diamond; woven fibre in it. Charcoal
+// and gold sit with the room's maroon. One tile,
 // repeated across the floor.
 function carpetTexture() {
   const S = 512;
@@ -61,9 +61,9 @@ function carpetTexture() {
     ctx.restore();
   };
   [[0, h], [S, h], [h, 0], [h, S]].forEach(([x, y]) => rosette(x, y, 30));
-  // A navy medallion in the diamond, ringed in gold, and in the corners.
+  // A maroon medallion in the diamond, ringed in gold, and in the corners.
   const medallion = (x, y, r) => {
-    ctx.fillStyle = '#1d3f98'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#5e1424'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
     ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(200, 156, 72, 0.8)'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
     ctx.fillStyle = 'rgba(214, 176, 98, 0.85)';
     ctx.beginPath(); ctx.moveTo(x, y - r * 0.55); ctx.lineTo(x + r * 0.35, y); ctx.lineTo(x, y + r * 0.55); ctx.lineTo(x - r * 0.35, y); ctx.closePath(); ctx.fill();
@@ -93,13 +93,13 @@ function floorRings(room) {
   });
 }
 
-// The walls: deep navy velvet, buttoned in a diamond, in walnut frames
+// The walls: deep maroon velvet, buttoned in a diamond, in walnut frames
 // with a thin brass inlay, a brass cornice above, and warm light washing up
 // from the floor, as a grand hotel's private salon is dressed. Painted
 // across `W` by `H` in panels of `panelW`.
 function paintPanels(ctx, W, H, panelW, { top = 0.1 } = {}) {
   const v = ctx.createLinearGradient(0, 0, 0, H);
-  v.addColorStop(0, '#060b1c'); v.addColorStop(0.5, '#0f2152'); v.addColorStop(1, '#13296a');
+  v.addColorStop(0, '#16070a'); v.addColorStop(0.5, '#41121c'); v.addColorStop(1, '#541723');
   ctx.fillStyle = v;
   ctx.fillRect(0, 0, W, H);
   const y0 = H * top, y1 = H * 0.94;
@@ -113,14 +113,14 @@ function paintPanels(ctx, W, H, panelW, { top = 0.1 } = {}) {
     // The velvet: a soft sheen down its middle.
     const vx = x + stile, vw = panelW - stile;
     const vel = ctx.createLinearGradient(vx, 0, vx + vw, 0);
-    // Royal blue velvet, the app's own: deep at the frame, rich and bright
-    // where the light catches the pile down the middle.
-    vel.addColorStop(0, '#0f2462'); vel.addColorStop(0.5, '#2650b4'); vel.addColorStop(1, '#0f2462');
+    // Royal maroon velvet, the app's own: deep at the frame, rich where the
+    // light catches the pile down the middle.
+    vel.addColorStop(0, '#330a13'); vel.addColorStop(0.5, '#6a1628'); vel.addColorStop(1, '#330a13');
     ctx.fillStyle = vel;
     ctx.fillRect(vx, y0 + stile, vw, y1 - y0 - stile * 2);
     // And brighter toward the top, under the cornice lights.
     const lift = ctx.createLinearGradient(0, y0, 0, y1);
-    lift.addColorStop(0, 'rgba(90, 140, 255, 0.16)'); lift.addColorStop(0.5, 'rgba(90, 140, 255, 0.05)'); lift.addColorStop(1, 'rgba(90, 140, 255, 0)');
+    lift.addColorStop(0, 'rgba(230, 150, 120, 0.12)'); lift.addColorStop(0.5, 'rgba(230, 150, 120, 0.04)'); lift.addColorStop(1, 'rgba(230, 150, 120, 0)');
     ctx.fillStyle = lift;
     ctx.fillRect(vx, y0 + stile, vw, y1 - y0 - stile * 2);
     // Buttoned in a diamond: fine creases between the buttons.
@@ -298,7 +298,7 @@ export function createLobbyRoom() {
 // bronze horse on a taller plinth between palms. The pieces are Poly
 // Haven's photographed models (CC0). They stand on the far side of the
 // arc's centre, clear of the crest.
-const PLINTH = new THREE.MeshStandardMaterial({ color: 0x07090f, roughness: 0.18, metalness: 0.35 });
+const PLINTH = new THREE.MeshStandardMaterial({ color: 0x0c0708, roughness: 0.18, metalness: 0.35 });
 const PLINTH_GOLD = new THREE.MeshStandardMaterial({ color: 0xd8b46a, roughness: 0.25, metalness: 1, envMapIntensity: 1.4 });
 function plinth(group, height, radius) {
   const body = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius * 1.06, height, 40), PLINTH);
@@ -477,11 +477,11 @@ function cofferTexture() {
   // Dark lacquer and gold, as the great casinos' ceilings are: it recedes
   // above the room, so the walls and tables keep the eye, and only the
   // gilding catches the light.
-  ctx.fillStyle = '#0b0e18';
+  ctx.fillStyle = '#140a0c';
   ctx.fillRect(0, 0, S, S);
   const beam = S * 0.1, inner = S - beam * 2;
   // The coffer: stepped in, deepest at its sides, faintly lit at its centre.
-  const steps = [[0, '#07090f'], [0.08, '#0d1120'], [0.16, '#121830']];
+  const steps = [[0, '#0c0708'], [0.08, '#1a0d0f'], [0.16, '#271216']];
   steps.forEach(([k, col]) => {
     const o = beam + (inner * k) / 2;
     ctx.fillStyle = col;
@@ -530,7 +530,7 @@ function domeTexture() {
   const ctx = c.getContext('2d');
   // The picture's top is the dome's crown, its foot the rim.
   const sky = ctx.createLinearGradient(0, H, 0, 0);
-  sky.addColorStop(0, '#07090f'); sky.addColorStop(0.7, '#111727'); sky.addColorStop(1, '#2a2418');
+  sky.addColorStop(0, '#0c0708'); sky.addColorStop(0.7, '#201014'); sky.addColorStop(1, '#2a2418');
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, W, H);
   // Gold ribs rising to the crown, sixteen of them.

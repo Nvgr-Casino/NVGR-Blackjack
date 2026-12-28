@@ -21,6 +21,11 @@ import { createLobbyCrowd } from './lobbyCrowd.js';
 import { createSlotSalon } from './slotSalon.js';
 import { createLiftoffDisplay } from './liftoffDisplay.js';
 import { PHONE_LITE, PHONE_SCREEN } from '../platform.js';
+import { createPost, probePostTier } from './post.js';
+import { createReflectiveFloor } from './reflectiveFloor.js';
+import { contactShadow, blobShadows } from './bakedLight.js';
+import { createAtmosphere } from './atmosphere.js';
+import { glowify, setGlowGain } from './emissive.js';
 
 // Step 1-2: static table + deal animation. Step 3 (current): seats, a
 // dealer figure, and empty chairs around the table — no fixed "you" seat or
@@ -29,8 +34,10 @@ import { PHONE_LITE, PHONE_SCREEN } from '../platform.js';
 export function initScene(canvas) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x0b0908);
-  // Softens only the far corners; the room's darkness does the rest.
-  scene.fog = new THREE.Fog(0x0b0908, 18, 44);
+  // The room's air: exponential, so it thickens gradually with distance
+  // the way haze does, rather than starting at a line. Each room sets how
+  // dense (setRoomTheme).
+  scene.fog = new THREE.FogExp2(0x0b0908, 0.03);
 
   const camera = new THREE.PerspectiveCamera(
     54,
@@ -87,7 +94,13 @@ export function initScene(canvas) {
   let dprStep = 0;
   const applyPixelRatio = () => renderer.setPixelRatio(Math.min(window.devicePixelRatio, DPR_STEPS[dprStep]));
 
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  // With the picture pipeline (post.js) the canvas needs no antialiasing of
+  // its own: the pipeline antialiases the scene, and the canvas only ever
+  // receives one flat quad.
+  const noPost = import.meta.env.DEV && (() => { try { return sessionStorage.getItem('nvgr-no-post') === '1'; } catch { return false; } })();
+  const forcedTier = import.meta.env.DEV && (() => { try { return sessionStorage.getItem('nvgr-post-tier'); } catch { return null; } })();
+  const postTier = noPost ? null : forcedTier || probePostTier({ phoneLite: lowPower, phoneWork });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !postTier });
   renderer.setSize(window.innerWidth, window.innerHeight);
   applyPixelRatio();
   // On a phone every texture is uploaded at most 1024 px on a side — more
@@ -112,6 +125,22 @@ export function initScene(canvas) {
   // cloth-coloured under the light.
   renderer.toneMapping = THREE.AgXToneMapping;
   renderer.toneMappingExposure = 1.0;
+
+  // The picture after the scene (post.js): bloom, motion blur and the grade,
+  // on every device that can take them; a phone's browser draws straight to
+  // the screen as before.
+  const post = postTier ? createPost(renderer, postTier) : null;
+  setGlowGain(post ? 2.6 : 1);
+  const drawSize = new THREE.Vector2();
+  function draw(delta) {
+    if (!post) { renderer.render(scene, camera); return; }
+    const refl = room && room.userData.reflector;
+    if (refl) {
+      refl.visible = post.reflections;
+      if (refl.visible) refl.userData.setSize(renderer.getDrawingBufferSize(drawSize).x, drawSize.y);
+    }
+    post.render(scene, camera, delta);
+  }
 
   // A faint environment, so metal and leather have something soft to
   // reflect. At full strength it put a white sheen on every surface — the
@@ -183,6 +212,17 @@ export function initScene(canvas) {
     if (room) { scene.remove(room); disposeRoom(room); }
     room = next;
     scene.add(room);
+    // The room's lights brighter than white, for the bloom; its polished
+    // floor's reflection; its grade.
+    glowify(room);
+    const th = room.userData.theme;
+    if (post && post.reflections && th.gloss && room.userData.floor) {
+      const half = room.userData.dims.half;
+      const r = createReflectiveFloor({ size: half * 2, radius: th.floorRadius, gloss: th.gloss });
+      room.add(r);
+      room.userData.reflector = r;
+    }
+    if (post) { post.setGrade(th.grade); post.resetMotion(); }
     if (service) service.setRoom(room, tier);
     // The table's light hangs from this room's ceiling, and the wash lights
     // this room's back wall.
@@ -206,8 +246,16 @@ export function initScene(canvas) {
     glowing.forEach((t) => t.userData.setGlow(tableGlow));
     // How far the room's air softens what is far off: the bright rooms
     // barely at all, so their far walls don't sink into gloom.
-    scene.fog.near = l.fogNear ?? 18;
-    scene.fog.far = l.fogFar ?? 44;
+    // As dense as reaches about 85% at the distance the room's old linear
+    // fog was full.
+    scene.fog.density = l.fogDensity ?? 1.38 / (l.fogFar ?? 44);
+    if (atmosphere) atmosphere.userData.setLight(l.key, key.position.y - 0.05);
+  }
+  // The haze and dust in the table's light (atmosphere.js).
+  let atmosphere = null;
+  if (post) {
+    atmosphere = createAtmosphere({ topY: key.position.y - 0.05, floorY: FLOOR_Y, angle: key.angle, motes: postTier === 'high' ? 240 : 120 });
+    scene.add(atmosphere);
   }
   // The lobby's own stage first: it is what the lobby shows (setBackdrop).
   setRoomTheme(0);
@@ -216,6 +264,11 @@ export function initScene(canvas) {
   // its shoe, rack, discard holder, circles and five chairs, the Hold'em
   // table with its six, and the roulette table with its wheel and six. The room, the light and the dealer are shared; the
   // dealer moves to the side of whichever table is out.
+  const blobUpdates = [];
+  function ground(set, t, round, chairs) {
+    contactShadow(set, t, { round, strength: 0.5 });
+    blobUpdates.push(blobShadows(set, Array.isArray(chairs) ? chairs : [...chairs.values()]));
+  }
   const blackjackSet = new THREE.Group();
   scene.add(blackjackSet);
   const pokerSet = new THREE.Group();
@@ -348,7 +401,8 @@ export function initScene(canvas) {
     t.userData.setFeltTheme(felt, layout);
     if (t.userData.setGlow) { glowing.push(t); t.userData.setGlow(tableGlow); }
     set.add(t);
-    POKER_SEATS_3D.forEach((seat) => place(set, 'dining_chair_02', { x: seat.position.x, z: seat.position.z, yaw: seat.facingAngle, shadows: true }));
+    const chairs = POKER_SEATS_3D.map((seat) => place(set, 'dining_chair_02', { x: seat.position.x, z: seat.position.z, yaw: seat.facingAngle, shadows: true }));
+    ground(set, t, true, chairs);
   }
   const teenPattiSet = ovalSet('red', 'teenpatti');
   const rummySet = ovalSet('blue', 'rummy');
@@ -357,6 +411,15 @@ export function initScene(canvas) {
   scene.add(liftoffSet);
   const liftoffDisplay = createLiftoffDisplay();
   liftoffSet.add(liftoffDisplay);
+
+  // Every table and chair stands in a soft shadow of its own on the floor
+  // (bakedLight.js): the lamp's real shadow is off in the lobby, and the
+  // tables looked set down on the carpet rather than standing on it.
+  ground(blackjackSet, table, true, chairsBySeat);
+  ground(pokerSet, pokerTable, true, pokerChairs);
+  ground(rouletteSet, rouletteTable, false, rouletteChairs);
+  ground(baccaratSet, baccaratTable, false, baccaratChairs);
+  ground(crapsSet, crapsTable, false, crapsChairs);
 
   // Drinks and the waiters who bring them (service.js).
   service = createService({ scene, blackjackSet, pokerSet, blackjackTable: table, pokerTable });
@@ -560,11 +623,13 @@ export function initScene(canvas) {
   function adaptLobby(now) {
     const gap = now - lobbyLast;
     lobbyLast = now;
+    if (import.meta.env.DEV && window.__holdQuality) return;
     if (backdropMode !== 'lobby' || document.hidden || gap > 1000 || now < settleUntil) return;
     lobbyGaps.push(gap);
     if (lobbyGaps.length < 30) return;
     const mean = lobbyGaps.reduce((a, b) => a + b, 0) / lobbyGaps.length;
     lobbyGaps = [];
+    if (mean > 24 && post && post.degrade()) return;
     if (mean > 50 && lobbyStep < LOBBY_DPR.length - 1) {
       lobbyStep++;
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, LOBBY_DPR[lobbyStep]));
@@ -640,13 +705,16 @@ export function initScene(canvas) {
   // the device on that would downgrade everyone.
   const SETTLE_MS = 3000;
   const WINDOW_FRAMES = 30;
-  const SLOW_FRAME_MS = 26;   // ~38fps; below this and it reads as juddery
+  const SLOW_FRAME_MS = 22;   // ~45fps; below this and it reads as juddery
+  const EFFECT_FRAME_MS = 19.5;  // ~51fps: the effects' budget (see adaptQuality)
+  let effectWindows = 0;
   let settleUntil = performance.now() + SETTLE_MS;
   let windowFrames = [];
   let slowWindows = 0;
 
   function adaptQuality(frameMs, now) {
-    if (now < settleUntil || dprStep >= DPR_STEPS.length - 1) return;
+    if (import.meta.env.DEV && window.__holdQuality) return;
+    if (now < settleUntil || (dprStep >= DPR_STEPS.length - 1 && !post)) return;
     // A backgrounded tab has its frame callbacks throttled to a crawl or
     // stopped outright, so those gaps say nothing about how fast the device
     // is — counting them would quietly downgrade anyone who switched tabs.
@@ -663,13 +731,20 @@ export function initScene(canvas) {
     // saw the problem. The mean is the real frame rate.
     const mean = windowFrames.reduce((a, b) => a + b, 0) / windowFrames.length;
     windowFrames = [];
-    // Two bad windows in a row, so a single hiccup doesn't cost sharpness.
-    // Far over budget is no hiccup, though: jump straight down.
+    // The effects (post.js) are held to a stricter budget than the
+    // resolution: under about 50 frames a second they start to go, one at a
+    // time, most costly first, so a device lands on the richest picture it
+    // can draw smoothly; only when they are all gone does sharpness follow.
+    // Two bad windows in a row, so a single hiccup doesn't cost anything.
+    // Far over budget is no hiccup, though: act at once.
+    if (post && mean > EFFECT_FRAME_MS) {
+      effectWindows++;
+      if ((effectWindows >= 2 || mean > SLOW_FRAME_MS * 1.5) && post.degrade()) { effectWindows = 0; return; }
+    } else effectWindows = 0;
     slowWindows = mean > SLOW_FRAME_MS ? slowWindows + 1 : 0;
     if (slowWindows >= 2 || mean > SLOW_FRAME_MS * 2) {
       slowWindows = 0;
-      dprStep++;
-      applyPixelRatio();
+      if (dprStep < DPR_STEPS.length - 1) { dprStep++; applyPixelRatio(); }
     }
   }
 
@@ -717,7 +792,8 @@ export function initScene(canvas) {
       } else placeBackdropCamera(d);
       if (++shadowFrame % 8 === 0) renderer.shadowMap.needsUpdate = true;
       adaptLobby(now);
-      renderer.render(scene, camera);
+      frameExtras(now);
+      draw(d);
       return;
     }
     adaptQuality(now - lastFrame, now);
@@ -736,7 +812,12 @@ export function initScene(canvas) {
     }
     if (!cameraOverride.active) controls.update();
     if (phoneWork && ++shadowFrame % 4 === 0) renderer.shadowMap.needsUpdate = true;
-    renderer.render(scene, camera);
+    frameExtras(now);
+    draw(delta);
+  }
+  function frameExtras(now) {
+    for (let i = 0; i < blobUpdates.length; i++) blobUpdates[i]();
+    if (atmosphere) atmosphere.userData.update(now / 1000);
   }
   animate();
 
@@ -754,6 +835,7 @@ export function initScene(canvas) {
       // animation queue nothing is draining.
       tickAnimations,
       setBackdrop: (on, opts) => setBackdrop(on, opts),
+      setRoomTheme, setGame, post, get room() { return room; },
       service,
       shuffle: () => playShoeShuffle({ scene, dealer, shoe, discard, shoeLeft: 60, total: 312, cutAt: 70 }),
     };

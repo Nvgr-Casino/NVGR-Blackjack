@@ -39,6 +39,8 @@ export const HIGH_ROLLER = {
   floor: { style: 'marble', base: 0xece8e1, pattern: 0xc4a05c },
   floorPx: 1024, floorRepeat: 72 / 5,
   paintFloor: paintMarbleFloor,
+  // How polished the floor is: the strength of its reflection (reflectiveFloor.js).
+  gloss: 0.3,
   noPanel: true,
   ceiling: 0x161a2c, ceilingGlow: 0.3, cove: 0xd8b878, diffuser: 0xc8aa80, accent: 0xd8b46e, washAlpha: 0.16,
   light: { sky: 0xd4dcff, ground: 0x6a5a50, fill: 1.55, key: 0xffe6c8, keyPower: 96, wash: 0xffd8b0, washPower: 34, fog: 0x05060b, fogNear: 30, fogFar: 90 },

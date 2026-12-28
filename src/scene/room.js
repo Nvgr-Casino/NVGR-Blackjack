@@ -4,6 +4,7 @@ import { drawCasinoCrest } from './crest.js';
 import { FLOOR_Y, m } from './scale.js';
 import { ROOM_THEMES } from './rooms.js';
 import { PHONE_LITE } from '../platform.js';
+import { bakeFloor } from './bakedLight.js';
 
 // The room the table stands in — one for each stakes tier, from a bright
 // lounge to a penthouse (rooms.js holds the themes; this paints them).
@@ -31,6 +32,10 @@ export const ROOM_HALF = 18;  // walls at ±18 in x and z
  * shared with every other room that places the same piece.
  */
 export function disposeRoom(room) {
+  room.userData.disposed = true;
+  if (room.userData.reflector) room.userData.reflector.dispose();
+  const floor = room.userData.floor;
+  if (floor && floor.userData.baked) floor.userData.baked.forEach((t) => t.dispose());
   room.children.forEach((child) => {
     if (child.userData.furniture) {
       // Only what this placement made for itself: a stain's materials, and
@@ -525,5 +530,19 @@ export function createRoom(tier = 3) {
   if (!theme.noPanel) room.add(diffuser);
 
   theme.furnish(room, ROOM_HALF, CEILING_Y);
+  room.userData.floor = floor;
+  // The floor's baked light (bakedLight.js), once the furniture it is
+  // worked out from has loaded.
+  const pieces = [];
+  room.traverse((o) => { if (o.userData.loaded) pieces.push(o.userData.loaded); });
+  Promise.all(pieces).then(() => {
+    if (room.userData.disposed) return;
+    const l = theme.light || {};
+    bakeFloor(room, floor, {
+      half: ROOM_HALF, radius: theme.floorRadius,
+      walls: { back: !open.back, front: !open.front, left: !open.sides, right: !open.sides },
+      key: l.key, wash: l.wash, bounce: theme.bounce ?? 0.5,
+    });
+  });
   return room;
 }

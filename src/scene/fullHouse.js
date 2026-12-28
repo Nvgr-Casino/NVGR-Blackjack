@@ -659,6 +659,8 @@ export const FULL_HOUSE = {
   paintWall: (ctx, d) => paintClubWall(ctx, d),
   floorPx: 1024, floorRepeat: 72 / m(1.8),
   paintFloor: paintPlanks,
+  // How polished the floor is: the strength of its reflection (reflectiveFloor.js).
+  gloss: 0.13,
   accent: 0xb8965a, cove: 0xffc884, diffuser: 0xfff0d2, washAlpha: 0,
   wall: { style: 'panels', base: 0x163222, wainscot: 0x4a1c10, rail: 0xb8965a, skirting: 0x1e0c06 },
   floor: { style: 'wood', base: 0x5a3a1e, pattern: 0x4a2e16 },

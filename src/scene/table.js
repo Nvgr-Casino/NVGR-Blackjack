@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { weaveFelt } from './procedural.js';
+import { PHONE_LITE } from '../platform.js';
 import { FLOOR_Y, m } from './scale.js';
 import { drawCasinoCrest } from './crest.js';
 import { GOLD_INK, GOLD_INK_SOFT, feltWeave, addTableGlow, PEDESTAL_LACQUER, GOLD } from './tableLux.js';
@@ -384,6 +386,8 @@ export function createTable() {
   // because the +90deg turn that maps the shape's y onto world z (keeping
   // the front of the D toward the players) leaves its face pointing down.
   const feltMat = new THREE.MeshLambertMaterial({ map: createFeltTexture('red'), side: THREE.DoubleSide });
+  // The cloth's weave (procedural.js), except on a phone's browser.
+  if (!PHONE_LITE) weaveFelt(feltMat);
   // Repainting the cloth regenerates the whole texture, so it happens only
   // when a table asks for a different colour — never per frame.
   let feltThemeKey = 'red';
