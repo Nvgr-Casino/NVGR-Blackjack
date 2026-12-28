@@ -123,10 +123,10 @@ function cardHtml() {
       <span class="pf-li pf-li-lg">${LI.gift}</span>
       <div class="pf-tile-text">
         <span class="pf-tile-label">Level gift</span>
-        <span class="pf-tile-value">${short(P.nextGift())} chips</span>
-        <span class="pf-tile-sub">${gifts ? `${gifts} ready to open` : `Unlocks at level ${P.prog.giftsClaimed + 2}`}</span>
+        <span class="pf-tile-value">${short(gifts > 1 ? P.allGiftsTotal() : P.nextGift())} chips</span>
+        <span class="pf-tile-sub">${gifts > 1 ? `${gifts} gifts ready to open` : gifts ? '1 gift ready to open' : `Unlocks at level ${P.prog.giftsClaimed + 2}`}</span>
       </div>
-      ${gifts ? `<button class="pf-btn" data-pf="gift">Open</button>` : ''}
+      ${gifts > 1 ? `<button class="pf-btn" data-pf="gifts">Collect all</button>` : gifts ? `<button class="pf-btn" data-pf="gift">Open</button>` : ''}
     </div>` : '';
   return `
     <div class="pf-card" role="dialog" aria-modal="true" aria-label="Player profile">
@@ -208,6 +208,7 @@ async function onClick(e) {
   try {
     if (act === 'bonus') { const n = await P.claimBonus(giveChips); if (n) { open.note = `${fmt(n)} chips added to your balance.`; goldShower(b); } }
     else if (act === 'gift') { const n = await P.claimGift(giveChips); if (n) { open.note = `Level gift opened: ${fmt(n)} chips added.`; goldShower(b); } }
+    else if (act === 'gifts') { const k = P.giftsWaiting(); const n = await P.claimAllGifts(giveChips); if (n) { open.note = `${k} level gifts opened: ${fmt(n)} chips added.`; goldShower(b); } }
     else if (act === 'add') { await Social.sendFriendRequest(open.key, v.name); open.note = 'Friend request sent.'; }
     else if (act === 'accept') { await Social.acceptRequest(open.key, v.name); open.note = `You and ${v.name} are now friends.`; }
     else if (act === 'dm') { const k = open.key; closeProfile(); Social.openDm(k, v.name); return; }

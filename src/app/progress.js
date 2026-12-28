@@ -199,6 +199,24 @@ export async function claimGift(giveChips) {
   return amount;
 }
 
+// Every gift waiting, at once: the chips of each level not yet opened, in
+// one write and one payment.
+export function allGiftsTotal() {
+  let sum = 0;
+  for (let i = 0, n = giftsWaiting(); i < n; i++) sum += giftFor(prog.giftsClaimed + 2 + i);
+  return sum;
+}
+export async function claimAllGifts(giveChips) {
+  const n = giftsWaiting();
+  if (!n) return 0;
+  const amount = allGiftsTotal();
+  prog.giftsClaimed += n;
+  await update(ref(db, 'accounts/' + prog.key), { giftsClaimed: prog.giftsClaimed });
+  await giveChips(amount);
+  onChange();
+  return amount;
+}
+
 // ---------- the picture ----------
 // Any photo, cropped square and made small enough to keep in the profile
 // itself (a few kilobytes as a JPEG).
