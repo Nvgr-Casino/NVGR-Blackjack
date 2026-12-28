@@ -3005,6 +3005,14 @@ main.auth.si > * { grid-row: 1 !important; }
 .rm-pile.target.hot .rm-face, .rm-pile.target.hot .rm-empty { outline: 2px solid #f3d79a; outline-offset: 4px; transform: scale(1.08); box-shadow: 0 0 24px rgba(243, 215, 154, 0.55); transition: transform 0.12s ease; }
 .rm-pile.wild .rm-face { transform: rotate(90deg) scale(0.85); margin: calc(var(--rmw) * 0.1) 0; }
 @keyframes rm-glow { 50% { outline-color: rgba(226, 182, 90, 0.35); } }
+/* A hint: a line of advice over your hand, and what it points at, ringed. */
+.rm-hint { max-width: min(560px, 92vw); padding: 6px 12px; border-radius: 10px; background: rgba(20, 10, 12, 0.82); border: 1px solid rgba(226, 182, 90, 0.45); color: #f1e6d4; font-size: 12.5px; line-height: 1.4; text-align: center; }
+.rm-hint b { color: #f3d79a; letter-spacing: 0.08em; text-transform: uppercase; font-size: 11px; margin-right: 6px; }
+.rm-card.hinted .rm-face { outline: 2px solid #f3d79a; outline-offset: -1px; box-shadow: 0 0 16px rgba(243, 215, 154, 0.7); }
+.rm-pile.hint .rm-face, .rm-pile.hint .rm-back { outline: 3px solid #f3d79a; outline-offset: 3px; box-shadow: 0 0 20px rgba(243, 215, 154, 0.6); }
+/* Your thirteen are set: Show, glowing. */
+.rm-bar .rm-show-ready { box-shadow: 0 0 0 2px rgba(243, 215, 154, 0.9), 0 0 18px rgba(230, 181, 82, 0.55); animation: rm-show 1.6s ease-in-out infinite; }
+@keyframes rm-show { 50% { box-shadow: 0 0 0 2px rgba(243, 215, 154, 0.5), 0 0 6px rgba(230, 181, 82, 0.2); } }
 
 .rm-hand { display: flex; align-items: flex-end; gap: calc(var(--rmw) * 0.22); max-width: 100%; overflow-x: auto; padding: 14px 6px 2px; scrollbar-width: none; touch-action: pan-x; }
 .rm-hand::-webkit-scrollbar { display: none; }
@@ -3070,9 +3078,12 @@ main.auth.si > * { grid-row: 1 !important; }
 @media (orientation: landscape) { .on-table .readout.tp-strip { display: flex; } }
 @media (min-width: 900px), (orientation: landscape) and (max-height: 520px) {
   .hud-dock .readout.tp-strip { flex: 0 0 auto; width: fit-content; max-width: 460px; gap: 16px; }
-  .hud-dock .dock-poker.tp-dock { flex: 0 1 auto; width: auto; min-width: 380px; max-width: 620px; display: flex; align-items: center; }
-  .tp-dock .tp-actions { width: 100%; grid-auto-flow: column; grid-auto-columns: minmax(88px, 1fr); grid-template-columns: none; }
-  .tp-dock .tp-actions.two { grid-template-columns: 1fr 1fr; grid-auto-flow: row; }
+  /* The actions share the row with the strip and wrap onto a second line
+     when there are many (a show, a side show): in one line they ran off
+     the right of a phone's screen, Show the first to go. */
+  .hud-dock .dock-poker.tp-dock { flex: 1 1 300px; width: auto; min-width: 0; max-width: 620px; display: flex; align-items: center; }
+  .tp-dock .tp-actions { width: 100%; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); grid-auto-flow: row; }
+  .tp-dock .tp-actions.two { grid-template-columns: 1fr 1fr; }
 }
 
 /* Liftoff's tension: the danger glow at the screen's edges, and the

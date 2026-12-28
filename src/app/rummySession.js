@@ -227,6 +227,42 @@ export function discard(card) {
   nextTurn(d, me());
   publish();
 }
+/**
+ * The card to throw for a show with your hand as you have laid it: the one
+ * whose leaving makes every group a sequence or a set — the odd card out on
+ * its own if there is one, else the highest-scoring that works. Null if your
+ * layout doesn't make a show yet.
+ */
+export function showCard() {
+  const d = mine();
+  if (!d || d.stage !== 'discard') return null;
+  const groups = room.groups;
+  const works = (c) => R.checkDeclare(groups.map((g) => g.filter((x) => x !== c)).filter((g) => g.length), d.wild).ok;
+  const single = groups.find((g) => g.length === 1 && works(g[0]));
+  if (single) return single[0];
+  const fits = d.hands[me()].filter(works).sort((a, b) => R.value(b, d.wild) - R.value(a, d.wild));
+  return fits[0] || null;
+}
+/**
+ * A show: throws `card` (or, with none chosen, the card showCard picks, or
+ * failing that whichever card leaves a winning hand however the rest are
+ * arranged) and declares.
+ */
+export function show(card = null) {
+  const d = mine();
+  if (!d || d.stage !== 'discard') return false;
+  let c = card || showCard();
+  if (!c) c = d.hands[me()].find((x) => R.analyze(d.hands[me()].filter((y) => y !== x), d.wild).complete) || null;
+  if (!c) {
+    room.message = R.checkDeclare(room.groups, d.wild).why === 'A declaration is all thirteen cards.'
+      ? 'Not a show yet: arrange thirteen cards into sequences and sets, with a pure sequence and a second sequence, and leave one card over to throw.'
+      : (R.checkDeclare(R.arrange(d.hands[me()], d.wild), d.wild).why || 'Not a winning hand yet.');
+    publish();
+    return false;
+  }
+  return declare(c);
+}
+
 /** Discards `card` and declares with the rest, if they make a winning hand. */
 export function declare(card) {
   const d = mine();

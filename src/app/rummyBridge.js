@@ -101,6 +101,37 @@ function statusOf(d, k) {
 
 // ---------- the HUD ----------
 let selected = new Set();
+// A hint asked for this turn: { at, text, card, pile } — `at` the turn it
+// was for, so it goes when the turn does.
+let hint = null;
+const turnKey = (d) => d ? `${d.seq}:${d.toAct}:${d.stage}` : '';
+
+/**
+ * The house's own advice, from the same judgement its players use: at the
+ * draw, whether the open card helps; at the discard, the card that does the
+ * least for your hand (picked for you, so Discard is one press), or that
+ * your cards are set for a show; and what is still missing.
+ */
+function makeHint(d, me) {
+  const hand = d.hands[me];
+  const top = d.open[d.open.length - 1];
+  const always = () => 0;
+  if (d.stage === 'draw') {
+    const take = top && R.takesOpen(hand, top, d.wild, 1, always);
+    return take
+      ? { pile: 'open', text: `Take the ${cardName(top)} from the open pile: it fits your hand.` }
+      : { pile: 'closed', text: top ? `Draw from the closed deck: the ${cardName(top)} doesn't help you.` : 'Draw from the closed deck.' };
+  }
+  const ready = RM.showCard();
+  if (ready) return { card: ready, text: `Your cards are set: press Show (the ${cardName(ready)} is thrown).` };
+  const best = R.bestDiscard(hand, d.wild, 1, always);
+  const a = R.analyze(best.rest, d.wild);
+  let need = '';
+  if (!a.hasPure) need = ' You still need a pure sequence: three or more in a row of one suit, no joker.';
+  else if (a.melds.filter((m) => m.kind !== 'set').length < 2) need = ' You still need a second sequence.';
+  else if (a.complete) need = ' After this throw, press Arrange and Show.';
+  return { card: best.card, select: true, text: `Throw the ${cardName(best.card)}: it does the least for your hand.${need}` };
+}
 const cardImg = (id, cls = '') => `<img class="rm-face ${cls}" src="${cardFaceUrl(...id.split('#')[0].split('-'))}" alt="${esc(id.split('#')[0])}" draggable="false">`;
 const KIND = { pure: 'Pure sequence', seq: 'Sequence', set: 'Set' };
 
@@ -109,6 +140,7 @@ function cardName(c) {
   if (R.isPrinted(c)) return 'Joker';
   return R.rankOf(c) + ({ S: '♠', H: '♥', D: '♦', C: '♣' }[R.suitOf(c)] || '');
 }
+let hintNow = null;
 function handHtml(room, d) {
   const me = RM.myKey();
   const groups = room.groups;
@@ -119,7 +151,7 @@ function handHtml(room, d) {
     return `
       <div class="rm-group ${kind ? 'ok' : ''}" data-group="${gi}">
         <div class="rm-cards">${g.map((c) => `
-          <button class="rm-card ${selected.has(c) ? 'sel' : ''} ${c === d.drawn && myTurn ? 'new' : ''} ${R.isJoker(c, d.wild) ? 'joker' : ''}" data-card="${esc(c)}">${cardImg(c)}${R.isJoker(c, d.wild) && !R.isPrinted(c) ? '<i class="rm-wild">J</i>' : ''}</button>`).join('')}</div>
+          <button class="rm-card ${selected.has(c) ? 'sel' : ''} ${hintNow && hintNow.card === c ? 'hinted' : ''} ${c === d.drawn && myTurn ? 'new' : ''} ${R.isJoker(c, d.wild) ? 'joker' : ''}" data-card="${esc(c)}">${cardImg(c)}${R.isJoker(c, d.wild) && !R.isPrinted(c) ? '<i class="rm-wild">J</i>' : ''}</button>`).join('')}</div>
         <span class="rm-label">${kind ? KIND[kind] : g.length >= 3 ? `Invalid · ${pts}` : `${pts} pts`}</span>
       </div>`;
   }).join('');
@@ -134,7 +166,7 @@ function resultHtml(room, d) {
     return `
       <div class="rm-res-row ${win ? 'win' : ''} ${k === me ? 'me' : ''}">
         <img class="wp-avatar" src="${characterPortraitDataURL(p.character || defaultCharacterFor(k), 64)}" alt="">
-        <div class="rm-res-who"><b>${k === me ? 'You' : esc(p.name)}</b><span>${win ? 'Declared' : d.dropped[k] ? 'Dropped' : `${r.points[k]} points`}</span></div>
+        <div class="rm-res-who"><b>${k === me ? 'You' : esc(p.name)}</b><span>${win ? 'Showed' : d.dropped[k] ? 'Dropped' : `${r.points[k]} points`}</span></div>
         <div class="rm-res-cards">${(r.groups[k] || []).map((g) => `<span class="rm-res-group">${g.map((c) => cardImg(c, 'mini')).join('')}</span>`).join('')}</div>
         <b class="rm-res-chips ${r.chips[k] > 0 ? 'up' : r.chips[k] < 0 ? 'down' : ''}">${signed(r.chips[k] || 0)}</b>
       </div>`;
@@ -142,7 +174,7 @@ function resultHtml(room, d) {
   const mine = r.winner === me;
   return `
     <div class="rm-result">
-      <div class="rm-res-title">${mine ? 'You declared — the deal is yours' : `${esc(room.players[r.winner].name)} declared`}</div>
+      <div class="rm-res-title">${mine ? 'Show! The deal is yours' : `${esc(room.players[r.winner].name)} showed`}</div>
       ${rows}
       <div class="rm-res-actions"><button class="btn btn-quiet" id="leaveBtn2">Leave</button><button class="btn btn-primary" id="rmNext">Next deal</button></div>
     </div>`;
@@ -160,7 +192,7 @@ export function renderRummyScreen() {
   else if (d.phase === 'deal') status = 'Dealing…';
   else if (d.phase === 'play') {
     if (d.dropped[me]) status = 'You dropped — the others play on';
-    else if (d.toAct === me) status = d.stage === 'draw' ? 'Your turn — draw a card' : 'Drag a card to the open pile to discard it';
+    else if (d.toAct === me) status = d.stage === 'draw' ? 'Your turn — draw a card' : RM.showCard() ? 'Your cards are set — press Show' : 'Drag a card to the open pile to discard it';
     else status = `${room.players[d.toAct].name} is ${d.stage === 'draw' ? 'drawing' : 'discarding'}`;
   }
 
@@ -175,21 +207,27 @@ export function renderRummyScreen() {
     selected = new Set(sel);
     const laid = room.groups;
     const pts = R.pointsFor(laid, d.wild);
+    // Your cards are set: the Show button lights up.
+    const showReady = canThrow && !!RM.showCard();
+    if (hint && hint.at !== turnKey(d)) hint = null;
+    hintNow = myTurn ? hint : null;
     body = `
       <div class="rm-middle">
-        <button class="rm-pile closed ${canDraw ? 'live' : ''}" id="rmDrawClosed" ${canDraw ? '' : 'disabled'}><span class="rm-back"></span><small>Closed · ${d.closed.length}</small></button>
-        <button class="rm-pile open ${canDraw && top ? 'live' : ''} ${canThrow ? 'target' : ''}" id="rmDrawOpen" ${canDraw && top ? '' : 'disabled'}>${top ? cardImg(top) : '<span class="rm-empty"></span>'}<small>${canThrow ? 'Discard here' : 'Open pile'}</small></button>
+        <button class="rm-pile closed ${canDraw ? 'live' : ''} ${hintNow && hintNow.pile === 'closed' ? 'hint' : ''}" id="rmDrawClosed" ${canDraw ? '' : 'disabled'}><span class="rm-back"></span><small>Closed · ${d.closed.length}</small></button>
+        <button class="rm-pile open ${canDraw && top ? 'live' : ''} ${canThrow ? 'target' : ''} ${hintNow && hintNow.pile === 'open' ? 'hint' : ''}" id="rmDrawOpen" ${canDraw && top ? '' : 'disabled'}>${top ? cardImg(top) : '<span class="rm-empty"></span>'}<small>${canThrow ? 'Discard here' : 'Open pile'}</small></button>
         <div class="rm-pile wild">${cardImg(d.wildCard)}<small>Wild · ${R.isPrinted(d.wildCard) ? 'Aces' : esc(d.wild) + 's'}</small></div>
       </div>
+      ${hintNow ? `<div class="rm-hint"><b>Hint</b> ${esc(hintNow.text)}</div>` : ''}
       <div class="rm-hand" id="rmHand">${handHtml(room, d)}</div>
       <div class="rm-bar">
         <span class="rm-pts">Points <b>${pts}</b></span>
         <button class="btn btn-sm btn-quiet" id="rmSort">Sort</button>
         <button class="btn btn-sm btn-quiet" id="rmArrange">Arrange</button>
+        ${myTurn ? '<button class="btn btn-sm btn-quiet rm-hint-btn" id="rmHint">Hint</button>' : ''}
         <button class="btn btn-sm" id="rmGroup" ${sel.length >= 2 ? '' : 'disabled'}>Group${sel.length >= 2 ? ` ${sel.length}` : ''}</button>
         ${canDraw ? `<button class="btn btn-sm btn-quiet rm-drop" id="rmDrop">Drop · ${d.turns[me] ? R.MIDDLE_DROP : R.FIRST_DROP} pts</button>` : ''}
         ${canThrow ? `<button class="btn btn-sm ${sel.length === 1 ? 'btn-primary' : ''}" id="rmDiscard" ${sel.length === 1 ? '' : 'disabled'}>Discard${sel.length === 1 ? ' ' + cardName(sel[0]) : ''}</button>
-        <button class="btn btn-sm" id="rmDeclare" ${sel.length === 1 ? '' : 'disabled'}>Declare</button>` : ''}
+        <button class="btn btn-sm ${showReady ? 'btn-primary rm-show-ready' : ''}" id="rmDeclare">Show</button>` : ''}
       </div>`;
   } else if (d) body = `<div class="rm-bar"><span class="rm-pts">${d.dropped[me] ? `Dropped · ${d.dropped[me]} points` : ''}</span></div>`;
 
@@ -237,7 +275,16 @@ export function attachRummyScreen() {
   on('rmGroup', () => { const s = [...selected]; selected.clear(); RM.groupCards(s); });
   on('rmDrop', () => RM.drop());
   on('rmDiscard', () => { const [c] = [...selected]; selected.clear(); RM.discard(c); });
-  on('rmDeclare', () => { const [c] = [...selected]; if (RM.declare(c)) selected.clear(); });
+  on('rmHint', () => {
+    const room = RM.current();
+    const d = room && room.deal;
+    const me = RM.myKey();
+    if (!d || d.toAct !== me) return;
+    hint = { ...makeHint(d, me), at: turnKey(d) };
+    if (hint.select) selected = new Set([hint.card]);
+    S.refresh();
+  });
+  on('rmDeclare', () => { const [c] = [...selected]; if (RM.show(selected.size === 1 ? c : null)) selected.clear(); });
   const hand = document.getElementById('rmHand');
   if (!hand) return;
   hand.querySelectorAll('.rm-card').forEach((el) => {
