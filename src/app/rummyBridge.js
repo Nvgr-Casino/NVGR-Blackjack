@@ -104,6 +104,11 @@ let selected = new Set();
 const cardImg = (id, cls = '') => `<img class="rm-face ${cls}" src="${cardFaceUrl(...id.split('#')[0].split('-'))}" alt="${esc(id.split('#')[0])}" draggable="false">`;
 const KIND = { pure: 'Pure sequence', seq: 'Sequence', set: 'Set' };
 
+// "7♥", "Q♠", "Joker": the card on the Discard button.
+function cardName(c) {
+  if (R.isPrinted(c)) return 'Joker';
+  return R.rankOf(c) + ({ S: '♠', H: '♥', D: '♦', C: '♣' }[R.suitOf(c)] || '');
+}
 function handHtml(room, d) {
   const me = RM.myKey();
   const groups = room.groups;
@@ -155,7 +160,7 @@ export function renderRummyScreen() {
   else if (d.phase === 'deal') status = 'Dealing…';
   else if (d.phase === 'play') {
     if (d.dropped[me]) status = 'You dropped — the others play on';
-    else if (d.toAct === me) status = d.stage === 'draw' ? 'Your turn — draw a card' : 'Discard a card, or declare';
+    else if (d.toAct === me) status = d.stage === 'draw' ? 'Your turn — draw a card' : 'Drag a card to the open pile to discard it';
     else status = `${room.players[d.toAct].name} is ${d.stage === 'draw' ? 'drawing' : 'discarding'}`;
   }
 
@@ -173,7 +178,7 @@ export function renderRummyScreen() {
     body = `
       <div class="rm-middle">
         <button class="rm-pile closed ${canDraw ? 'live' : ''}" id="rmDrawClosed" ${canDraw ? '' : 'disabled'}><span class="rm-back"></span><small>Closed · ${d.closed.length}</small></button>
-        <button class="rm-pile open ${canDraw && top ? 'live' : ''}" id="rmDrawOpen" ${canDraw && top ? '' : 'disabled'}>${top ? cardImg(top) : '<span class="rm-empty"></span>'}<small>Open pile</small></button>
+        <button class="rm-pile open ${canDraw && top ? 'live' : ''} ${canThrow ? 'target' : ''}" id="rmDrawOpen" ${canDraw && top ? '' : 'disabled'}>${top ? cardImg(top) : '<span class="rm-empty"></span>'}<small>${canThrow ? 'Discard here' : 'Open pile'}</small></button>
         <div class="rm-pile wild">${cardImg(d.wildCard)}<small>Wild · ${R.isPrinted(d.wildCard) ? 'Aces' : esc(d.wild) + 's'}</small></div>
       </div>
       <div class="rm-hand" id="rmHand">${handHtml(room, d)}</div>
@@ -183,8 +188,8 @@ export function renderRummyScreen() {
         <button class="btn btn-sm btn-quiet" id="rmArrange">Arrange</button>
         <button class="btn btn-sm" id="rmGroup" ${sel.length >= 2 ? '' : 'disabled'}>Group${sel.length >= 2 ? ` ${sel.length}` : ''}</button>
         ${canDraw ? `<button class="btn btn-sm btn-quiet rm-drop" id="rmDrop">Drop · ${d.turns[me] ? R.MIDDLE_DROP : R.FIRST_DROP} pts</button>` : ''}
-        ${canThrow ? `<button class="btn btn-sm" id="rmDiscard" ${sel.length === 1 ? '' : 'disabled'}>Discard</button>
-        <button class="btn btn-sm btn-primary" id="rmDeclare" ${sel.length === 1 ? '' : 'disabled'}>Declare</button>` : ''}
+        ${canThrow ? `<button class="btn btn-sm ${sel.length === 1 ? 'btn-primary' : ''}" id="rmDiscard" ${sel.length === 1 ? '' : 'disabled'}>Discard${sel.length === 1 ? ' ' + cardName(sel[0]) : ''}</button>
+        <button class="btn btn-sm" id="rmDeclare" ${sel.length === 1 ? '' : 'disabled'}>Declare</button>` : ''}
       </div>`;
   } else if (d) body = `<div class="rm-bar"><span class="rm-pts">${d.dropped[me] ? `Dropped · ${d.dropped[me]} points` : ''}</span></div>`;
 
@@ -242,13 +247,25 @@ export function attachRummyScreen() {
 
 // A tap picks a card (or puts it back); a drag moves it — before the card
 // it is dropped on, or to the end of a group dropped beside, or out on its
-// own past the last group.
+// own past the last group; or, when it is your turn to discard, onto the
+// open pile (or anywhere up over the table), which discards it.
+// A finger wanders as it taps, far more than a mouse: on a touch screen a
+// tap may move 18 px and still be a tap, or it would never select a card.
 function startDrag(e, el) {
   const id = el.dataset.card;
   const x0 = e.clientX, y0 = e.clientY;
+  const slop = e.pointerType === 'touch' ? 18 : 8;
   let ghost = null;
+  const pile = document.getElementById('rmDrawOpen');
+  const handTop = () => { const h = document.getElementById('rmHand'); return h ? h.getBoundingClientRect().top : Infinity; };
+  const overPile = (x, y) => {
+    if (!pile || !pile.classList.contains('target')) return false;
+    const r = pile.getBoundingClientRect();
+    const pad = 28;
+    return (x > r.left - pad && x < r.right + pad && y > r.top - pad && y < r.bottom + pad) || y < handTop() - 40;
+  };
   const move = (ev) => {
-    if (!ghost && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 8) {
+    if (!ghost && Math.hypot(ev.clientX - x0, ev.clientY - y0) > slop) {
       ghost = el.cloneNode(true);
       ghost.classList.add('rm-ghost');
       const r = el.getBoundingClientRect();
@@ -257,7 +274,10 @@ function startDrag(e, el) {
       document.body.appendChild(ghost);
       el.classList.add('dragging');
     }
-    if (ghost) { ghost.style.left = ev.clientX + 'px'; ghost.style.top = ev.clientY + 'px'; }
+    if (ghost) {
+      ghost.style.left = ev.clientX + 'px'; ghost.style.top = ev.clientY + 'px';
+      if (pile) pile.classList.toggle('hot', overPile(ev.clientX, ev.clientY));
+    }
   };
   const up = (ev) => {
     window.removeEventListener('pointermove', move);
@@ -270,6 +290,8 @@ function startDrag(e, el) {
     }
     ghost.remove();
     el.classList.remove('dragging');
+    if (pile) pile.classList.remove('hot');
+    if (ev.type !== 'pointercancel' && overPile(ev.clientX, ev.clientY)) { selected.clear(); RM.discard(id); return; }
     dropAt(id, ev.clientX, ev.clientY);
   };
   window.addEventListener('pointermove', move);

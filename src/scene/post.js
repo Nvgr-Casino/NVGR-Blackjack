@@ -385,7 +385,10 @@ export function probePostTier({ phoneLite, phoneWork }) {
     const lose = gl.getExtension('WEBGL_lose_context');
     if (lose) lose.loseContext();
     if (!ok) return null;
-    if (phoneWork) return 'mid';
+    // A phone, even in the app, draws the scene straight to its screen: the
+    // pipeline's full-screen half-float passes cost a phone's GPU more than
+    // the look is worth, and the app has to stay smooth above all.
+    if (phoneWork) return null;
     // Integrated graphics, by name: Intel's (but not its Arc cards), and
     // software rendering.
     if ((/intel/i.test(gpu) && !/arc/i.test(gpu)) || /swiftshader|llvmpipe|basic render/i.test(gpu)) return 'lite';

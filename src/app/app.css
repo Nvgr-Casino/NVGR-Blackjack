@@ -2999,6 +2999,10 @@ main.auth.si > * { grid-row: 1 !important; }
 .rm-pile.live { cursor: pointer; }
 .rm-pile.live .rm-face, .rm-pile.live .rm-back { outline: 2px solid #e2b65a; outline-offset: 2px; animation: rm-glow 1.4s ease-in-out infinite; }
 .rm-pile.live small { color: #f3dfa6; }
+/* Your turn to discard: the open pile waits for a card dragged to it. */
+.rm-pile.target .rm-face, .rm-pile.target .rm-empty { outline: 2px dashed rgba(226, 182, 90, 0.75); outline-offset: 3px; }
+.rm-pile.target small { color: #f3dfa6; }
+.rm-pile.target.hot .rm-face, .rm-pile.target.hot .rm-empty { outline: 2px solid #f3d79a; outline-offset: 4px; transform: scale(1.08); box-shadow: 0 0 24px rgba(243, 215, 154, 0.55); transition: transform 0.12s ease; }
 .rm-pile.wild .rm-face { transform: rotate(90deg) scale(0.85); margin: calc(var(--rmw) * 0.1) 0; }
 @keyframes rm-glow { 50% { outline-color: rgba(226, 182, 90, 0.35); } }
 
