@@ -61,13 +61,14 @@ export function initSocial() {
 
   unsubs.push(onValue(ref(db, 'friendRequests/' + me), (snap) => {
     const val = snap.val() || {};
-    requests = Object.entries(val).map(([key, r]) => ({ key, name: r.name, at: r.at }));
+    requests = Object.entries(val).filter(([key]) => !isBlocked(key)).map(([key, r]) => ({ key, name: r.name, at: r.at }));
     refresh();
     showRequestToast();
   }));
 
   unsubs.push(onValue(ref(db, 'dmInbox/' + me), (snap) => {
-    inbox = snap.val() || {};
+    const all = snap.val() || {};
+    inbox = Object.fromEntries(Object.entries(all).filter(([key]) => !isBlocked(key)));
     refresh();
     if (inboxListener) inboxListener(inbox);
   }));
@@ -114,7 +115,7 @@ const saveLocal = (name, value) => { try { localStorage.setItem(local(name), JSO
 export function requestSent(key) { return !!loadLocal('sent', {})[key]; }
 
 /** Players this player has sat with lately, newest first: [{ key, name, at }]. */
-export function recentPlayers() { return loadLocal('met', []).filter((p) => !isFriend(p.key)); }
+export function recentPlayers() { return loadLocal('met', []).filter((p) => !isFriend(p.key) && !isBlocked(p.key)); }
 let metSeen = '';
 /** Notes the other players at `room`'s table (called as the table is shown). */
 export function notePlayers(room) {
@@ -126,6 +127,74 @@ export function notePlayers(room) {
   metSeen = sig;
   const met = loadLocal('met', []).filter((p) => !here.some((h) => h.key === p.key));
   saveLocal('met', here.map((p) => ({ ...p, at: Date.now() })).concat(met).slice(0, 30));
+}
+
+// ---------- blocking and reporting ----------
+// A block is kept on this device, per player: their table chat, friend
+// requests and messages are hidden, their voice is silenced, and any
+// friendship is ended. Reports go to the house: to the database when it
+// takes them, otherwise as a ready-made email to the feedback address.
+const FEEDBACK_EMAIL = 'feedback@nvgrcasino.com';
+
+export function isBlocked(key) { return !!key && !!loadLocal('blocked', {})[key]; }
+/** Everyone this player has blocked, newest first: [{ key, name, at }]. */
+export function blockedPlayers() {
+  return Object.entries(loadLocal('blocked', {})).map(([key, b]) => ({ key, name: b.name, at: b.at })).sort((a, b) => b.at - a.at);
+}
+
+export async function blockPlayer(key, name) {
+  if (!session.uid || !key || key === safeKey(session.uid)) return;
+  const all = loadLocal('blocked', {});
+  all[key] = { name: (name || 'Player').slice(0, 40), at: Date.now() };
+  saveLocal('blocked', all);
+  requests = requests.filter((r) => r.key !== key);
+  if (inbox && inbox[key]) { inbox = { ...inbox }; delete inbox[key]; }
+  if (dmWith && dmWith.key === key) closeDm();
+  const me = safeKey(session.uid);
+  // Ends any friendship and clears what they've sent; best effort, as the
+  // block itself already holds on this device.
+  await Promise.all([
+    isFriend(key) ? removeFriend(key) : null,
+    remove(ref(db, `friendRequests/${me}/${key}`)),
+    remove(ref(db, `dmInbox/${me}/${key}`)),
+  ].filter(Boolean).map((p) => p.catch(() => {})));
+  refresh();
+}
+
+export function unblockPlayer(key) {
+  const all = loadLocal('blocked', {});
+  delete all[key];
+  saveLocal('blocked', all);
+  refresh();
+}
+
+export const REPORT_REASONS = [
+  ['abuse', 'Abusive or hateful chat'],
+  ['harass', 'Harassment or threats'],
+  ['name', 'Offensive name or picture'],
+  ['cheat', 'Cheating or exploiting'],
+  ['other', 'Something else'],
+];
+
+/** Sends a report about player `key`. Resolves to 'sent' or 'email'. */
+export async function reportPlayer(key, name, reason, details = '', where = '') {
+  const label = (REPORT_REASONS.find(([id]) => id === reason) || REPORT_REASONS[4])[1];
+  const report = {
+    kind: 'player', reason, about: key, aboutName: (name || '').slice(0, 40),
+    text: (details || '').trim().slice(0, 1000), where: (where || '').slice(0, 16),
+    name: (session.name || '').slice(0, 40), at: Date.now(),
+  };
+  try {
+    await push(ref(db, 'reports/' + safeKey(session.uid)), report);
+    return 'sent';
+  } catch {
+    const subject = encodeURIComponent(`NVGR Casino: report of a player (${label})`);
+    const body = encodeURIComponent(
+      `Player reported: ${report.aboutName} (id ${key})\nReason: ${label}\n${where ? `Table: ${where}\n` : ''}`
+      + `${report.text ? `\nWhat happened:\n${report.text}\n` : ''}\n— Reported by ${report.name} (id ${safeKey(session.uid)})`);
+    window.location.href = `mailto:${FEEDBACK_EMAIL}?subject=${subject}&body=${body}`;
+    return 'email';
+  }
 }
 
 export async function sendFriendRequest(toKey, toName) {

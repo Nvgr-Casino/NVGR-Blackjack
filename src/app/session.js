@@ -524,7 +524,7 @@ export async function sendChatMessage(text) {
   const name = session.name;
   await runTransaction(ref(db, 'rooms/' + session.code), (current) => {
     if (!current) return current;
-    current.chat = (current.chat || []).concat({ name, text, ts: Date.now() }).slice(-50);
+    current.chat = (current.chat || []).concat({ from: safeKey(session.uid), name, text, ts: Date.now() }).slice(-50);
     return current;
   });
 }

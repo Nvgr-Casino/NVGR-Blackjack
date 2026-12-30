@@ -55,7 +55,7 @@ p { margin: 0; }
    takes no input itself — only the controls on it do — so a drag anywhere
    else reaches the 3D view and turns it. Without this, nothing could. */
 .wrap.on-table { pointer-events: none; }
-.wrap.on-table .hud-players, .wrap.on-table .sheet, .wrap.on-table .conn-banner { pointer-events: auto; }
+.wrap.on-table .hud-players, .wrap.on-table .sheet, .wrap.on-table .conn-banner, .wrap.on-table .pcard { pointer-events: auto; }
 
 /* ---------- buttons ---------- */
 .btn {
@@ -1002,6 +1002,7 @@ input:focus { outline: none; border-color: var(--accent); }
 
 /* ---------- a player's card ---------- */
 .pcard {
+  max-height: calc(100vh - 90px); overflow-y: auto;
   position: fixed; z-index: 8; top: calc(70px + env(safe-area-inset-top, 0px)); right: 258px; width: 270px;
   padding: 16px; border-radius: 16px; background: rgba(23, 20, 18, 0.97); backdrop-filter: blur(12px);
   border: 1px solid var(--line-strong); box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
@@ -1022,6 +1023,18 @@ input:focus { outline: none; border-color: var(--accent); }
 .pc-friends { color: #3ecf7a; font-weight: 600; }
 .pc-actions { display: flex; flex-direction: column; gap: 8px; }
 .pc-actions .btn { width: 100%; }
+/* Report and Block: quiet, at the foot of the card. */
+.pc-safety { display: flex; justify-content: space-between; gap: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.pc-link { background: none; border: 0; padding: 4px 0; cursor: pointer; font: inherit; font-size: 13px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(255, 255, 255, 0.2); }
+.pc-link:hover { color: var(--text); }
+.pc-link.danger:hover { color: #e8877f; }
+.pc-report { display: flex; flex-direction: column; gap: 10px; }
+.pc-report b { font-size: 13.5px; }
+.pc-reasons { display: flex; flex-direction: column; gap: 6px; }
+.pc-reason { text-align: left; padding: 8px 10px; border-radius: 10px; cursor: pointer; font: inherit; font-size: 13px; color: var(--text); background: var(--surface-3); border: 1px solid var(--line); }
+.pc-reason.on { border-color: var(--gold-1, #d8b46a); background: rgba(216, 180, 106, 0.14); }
+.pc-report-text { width: 100%; min-height: 64px; resize: vertical; padding: 8px 10px; border-radius: 10px; font: inherit; font-size: 13px; color: var(--text); background: var(--surface-3); border: 1px solid var(--line); box-sizing: border-box; }
+.pc-report .pc-actions { flex-direction: row; }
 @media (max-width: 640px) {
   /* Left of the column of faces. */
   .pcard { right: 52px; width: min(270px, calc(100vw - 112px)); }
@@ -3112,3 +3125,6 @@ main.auth.si > * { grid-row: 1 !important; }
 @media (prefers-reduced-motion: reduce) {
   .lift-mult.flying .lift-x, .lift-heat { animation: none; }
 }
+
+.st-blocked { display: flex; flex-direction: column; gap: 6px; margin: 12px 0 4px; }
+.st-blocked-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); font-size: 14px; }

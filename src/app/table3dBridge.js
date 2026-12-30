@@ -23,7 +23,7 @@ import * as BJT from './bjTournamentSession.js';
 import * as OfflineBJ from './offlineBlackjack.js';
 import { syncService, serviceButton, serviceSheet, attachService } from './service.js';
 import { syncVoice, voiceButtons, voiceBadge, attachVoice } from './voice.js';
-import { playerCardAttrs, playerCardSheet, attachPlayerCard } from './playerCard.js';
+import { playerCardAttrs, playerCardSheet, attachPlayerCard, visibleChat } from './playerCard.js';
 
 // One card every DEAL_STEP_MS: long enough for the dealer's hand to take
 // each card from the shoe and set it down before reaching for the next.
@@ -847,7 +847,7 @@ export function renderTableScreen() {
   }
 
   // ----- chat sheet.
-  const chatMsgs = r.chat || [];
+  const chatMsgs = visibleChat(r.chat || []);
   const chatBtn = `<button class="hud-btn hud-labelled ${S.chatOpen ? 'active' : ''}" id="chatToggleBtn" aria-label="Chat">${HUD_ICONS.chat}<span class="hud-label">Chat</span>${chatMsgs.length ? ` <span class="count">${chatMsgs.length}</span>` : ''}</button>`;
   const chatSheet = S.chatOpen ? `
     <div class="sheet chat">

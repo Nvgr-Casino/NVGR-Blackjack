@@ -15,7 +15,7 @@ import { characterPortraitDataURL, defaultCharacterFor } from '../scene/characte
 import { dealerKeyFor } from '../scene/dealer.js';
 import { safeKey, roomName, stakesTier, stakesFor, stakesLabel, chipLadderForTable } from './roomLogic.js';
 import { esc, HUD_ICONS } from './uiHelpers.js';
-import { playerCardAttrs, playerCardSheet, attachPlayerCard } from './playerCard.js';
+import { playerCardAttrs, playerCardSheet, attachPlayerCard, visibleChat } from './playerCard.js';
 import * as S from './session.js';
 import * as Roulette from './rouletteSession.js';
 import { syncVoice, voiceButtons, voiceBadge, attachVoice } from './voice.js';
@@ -296,7 +296,7 @@ export function renderRouletteScreen() {
     dock = '<p class="dock-msg">You are watching this table.</p>';
   }
 
-  const chatMsgs = r.chat || [];
+  const chatMsgs = visibleChat(r.chat || []);
   const chatBtn = `<button class="hud-btn hud-labelled ${S.chatOpen ? 'active' : ''}" id="chatToggleBtn" aria-label="Chat">${HUD_ICONS.chat}<span class="hud-label">Chat</span>${chatMsgs.length ? ` <span class="count">${chatMsgs.length}</span>` : ''}</button>`;
   const chatSheet = S.chatOpen ? `
     <div class="sheet chat">

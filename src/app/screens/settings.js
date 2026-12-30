@@ -1,5 +1,6 @@
 // Settings: the sound (music and effects, each with a switch and its own
-// volume), the account (who you are, signing out), and a way to tell the
+// volume), the account (who you are, signing out, the players you've
+// blocked), and a way to tell the
 // house about a problem or an idea. An overlay of its own, like the
 // profile, over whatever screen is showing.
 
@@ -12,6 +13,7 @@ import * as S from '../session.js';
 import * as Sfx from '../../scene/sfx.js';
 import { openLegal } from '../legal.js';
 import { deleteMyAccount, signInKind } from '../deleteAccount.js';
+import * as Social from '../social.js';
 
 const FEEDBACK_EMAIL = 'feedback@nvgrcasino.com';
 const BUILD = Number(import.meta.env.VITE_APP_BUILD) || 0;
@@ -49,6 +51,7 @@ function html() {
             <span><b>${esc(S.session.name || 'Player')}</b><small>${guest ? 'Playing as a guest: your chips stay on this device.' : 'Signed in: your chips follow you to every device.'}</small></span>
             <button class="pf-btn ghost" data-st="signout">Sign out</button>
           </div>
+          ${blockedHtml()}
           ${st.del ? deleteHtml() : '<button class="st-link st-delete" data-st="del">Delete account</button>'}
         </section>
         <section class="st-section">
@@ -64,6 +67,16 @@ function html() {
       </div>
       <p class="st-version">NVGR Casino${BUILD ? ` · version 1.0.${BUILD}` : ''} · <button class="st-link" data-st-legal="terms">Terms of Service</button> · <button class="st-link" data-st-legal="privacy">Privacy Policy</button></p>
     </div>`;
+}
+
+function blockedHtml() {
+  const list = Social.blockedPlayers();
+  if (!list.length) return '';
+  return `
+          <div class="st-blocked">
+            <span class="st-label">Blocked players</span>
+            ${list.map((b) => `<div class="st-blocked-row"><span>${esc(b.name)}</span><button class="st-link" data-st-unblock="${esc(b.key)}">Unblock</button></div>`).join('')}
+          </div>`;
 }
 
 function deleteHtml() {
@@ -113,6 +126,8 @@ async function onClick(e) {
   if (!st) return;
   const lg = e.target.closest('[data-st-legal]');
   if (lg) return openLegal(lg.dataset.stLegal);
+  const ub = e.target.closest('[data-st-unblock]');
+  if (ub) { Social.unblockPlayer(ub.dataset.stUnblock); return draw(); }
   const t = e.target.closest('[data-st],[data-st-toggle],[data-st-kind]');
   if (!t) return;
   const d = t.dataset;

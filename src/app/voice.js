@@ -35,6 +35,7 @@ import { audio, masterOut, isSoundOn, setSoundOn, isMusicOn, setMusicOn } from '
 import { fullscreenButton, attachFullscreen } from './fullscreen.js';
 import { rulesButton } from './rulesGuide.js';
 import * as S from './session.js';
+import { isBlocked } from './social.js';
 
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
 const STALE_MS = 60000;
@@ -53,6 +54,8 @@ let offPeers = null;
 let offInbox = null;
 const peers = new Map();  // key -> connection to that player
 const muted = new Set();  // keys muted from this side
+// Muted, or blocked (social.js): a blocked player is never heard.
+const isOff = (k) => muted.has(k) || isBlocked(k);
 
 let mic = null;           // the live mic track, while it's on
 let micState = 'off';     // 'off' | 'asking' | 'on' | 'denied' | 'failed'
@@ -258,7 +261,7 @@ function hear(p, stream) {
   const c = audio();
   if (!c) {
     // No Web Audio: the element plays it, unpanned.
-    el.muted = muted.has(p.key) || !isSoundOn();
+    el.muted = isOff(p.key) || !isSoundOn();
     document.body.appendChild(el);
     el.play().catch(() => {});
     return;
@@ -271,7 +274,7 @@ function hear(p, stream) {
   analyser.fftSize = 512;
   const panner = c.createStereoPanner ? c.createStereoPanner() : null;
   const gain = c.createGain();
-  gain.gain.value = muted.has(p.key) ? 0 : 1;
+  gain.gain.value = isOff(p.key) ? 0 : 1;
   source.connect(analyser);
   if (panner) source.connect(panner).connect(gain);
   else source.connect(gain);
@@ -393,15 +396,21 @@ function releaseMic() {
 
 /** If in voice with player `k`: whether they're muted from this side. */
 export function voiceWith(k) {
-  return code && peers.has(k) && others[k] ? { muted: muted.has(k), mic: !!others[k].mic } : null;
+  return code && peers.has(k) && others[k] ? { muted: isOff(k), mic: !!others[k].mic } : null;
 }
 
 export function setMuted(k, on) {
   if (on) muted.add(k); else muted.delete(k);
-  const p = peers.get(k);
-  if (p && p.gain) p.gain.gain.value = on ? 0 : 1;
-  else if (p && p.el) p.el.muted = on;
+  applyMute(k);
   S.refresh();
+}
+
+/** Brings player `k`'s volume in line with mute and block (after either changes). */
+export function applyMute(k) {
+  const p = peers.get(k);
+  const off = isOff(k);
+  if (p && p.gain) p.gain.gain.value = off ? 0 : 1;
+  else if (p && p.el) p.el.muted = off || !isSoundOn();
 }
 
 // ---------- who's talking ----------
@@ -420,7 +429,7 @@ function watchLevels() {
   levelTimer = setInterval(() => {
     if (!code) { clearInterval(levelTimer); levelTimer = null; return; }
     const talking = {};
-    peers.forEach((p, k) => { if (p.analyser) talking[k] = !muted.has(k) && loudness(p.analyser) > 0.02; });
+    peers.forEach((p, k) => { if (p.analyser) talking[k] = !isOff(k) && loudness(p.analyser) > 0.02; });
     if (micLevel && mic) talking[me()] = loudness(micLevel.an) > 0.02;
     document.querySelectorAll('[data-voice]').forEach((el) => el.classList.toggle('speaking', !!talking[el.dataset.voice]));
   }, 120);
@@ -470,7 +479,7 @@ export function voiceBadge(k) {
   if (!code || k === me()) return '';
   const p = peers.get(k);
   if (!p || !others[k]) return '';
-  const isMuted = muted.has(k);
+  const isMuted = isOff(k);
   const live = others[k].mic && !isMuted;
   return `<button class="voice-mute ${isMuted ? 'muted' : ''} ${live ? 'live' : ''}" data-voice-mute="${k}" title="${isMuted ? 'Unmute' : 'Mute'} this player" aria-label="${isMuted ? 'Unmute' : 'Mute'}">${isMuted || !others[k].mic ? ICON_MIC_OFF : ICON_MIC}</button>`;
 }
@@ -503,7 +512,7 @@ export function attachVoice() {
   if (hint) hint.onclick = () => showHint(hint.dataset.hint);
   attachFullscreen();
   const sound = document.getElementById('soundToggleBtn');
-  if (sound) sound.onclick = () => { setSoundOn(!isSoundOn()); peers.forEach((p) => { if (!p.gain && p.el) p.el.muted = !isSoundOn() || muted.has(p.key); }); S.refresh(); };
+  if (sound) sound.onclick = () => { setSoundOn(!isSoundOn()); peers.forEach((p) => { if (!p.gain && p.el) p.el.muted = !isSoundOn() || isOff(p.key); }); S.refresh(); };
   const micBtn = document.getElementById('micToggleBtn');
   if (micBtn) {
     micBtn.onpointerdown = (e) => {
@@ -532,6 +541,6 @@ export function attachVoice() {
     micBtn.oncontextmenu = (e) => e.preventDefault();
   }
   document.querySelectorAll('[data-voice-mute]').forEach((b) => {
-    b.onclick = (e) => { e.stopPropagation(); setMuted(b.dataset.voiceMute, !muted.has(b.dataset.voiceMute)); };
+    b.onclick = (e) => { e.stopPropagation(); setMuted(b.dataset.voiceMute, !isOff(b.dataset.voiceMute)); };
   });
 }
