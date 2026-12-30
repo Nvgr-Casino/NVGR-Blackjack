@@ -17,6 +17,9 @@
         "bonusAt": { ".validate": "newData.isNumber() && newData.val() >= 0" },
         "bonusStreak": { ".validate": "newData.isNumber() && newData.val() >= 0" },
         "joinedAt": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+        "blocked": {
+          "$key": { ".validate": "newData.hasChildren(['name','at']) && newData.child('name').isString() && newData.child('name').val().length <= 40 && newData.child('at').isNumber()" }
+        },
         "$other": { ".validate": false }
       }
     },
@@ -91,6 +94,15 @@
       ".read": "auth != null",
       "tables": {
         "$code": { ".write": "auth != null" }
+      }
+    },
+
+    "reports": {
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        "$report": {
+          ".validate": "!data.exists() && newData.hasChildren(['kind','at']) && newData.child('kind').isString() && newData.child('kind').val().length <= 16 && newData.child('at').isNumber() && (!newData.child('text').exists() || (newData.child('text').isString() && newData.child('text').val().length <= 1500))"
+        }
       }
     },
 

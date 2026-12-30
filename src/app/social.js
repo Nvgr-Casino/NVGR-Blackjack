@@ -66,6 +66,20 @@ export function initSocial() {
     showRequestToast();
   }));
 
+  // The block list lives with the account, so it follows the player to
+  // every device; this device keeps a copy for the moments before it loads.
+  unsubs.push(onValue(ref(db, `accounts/${me}/blocked`), (snap) => {
+    const val = snap.val();
+    if (val) saveLocal('blocked', val);
+    else {
+      const here = loadLocal('blocked', {});
+      if (Object.keys(here).length) set(ref(db, `accounts/${me}/blocked`), here).catch(() => {});
+    }
+    requests = requests.filter((r) => !isBlocked(r.key));
+    if (inbox) inbox = Object.fromEntries(Object.entries(inbox).filter(([key]) => !isBlocked(key)));
+    refresh();
+  }));
+
   unsubs.push(onValue(ref(db, 'dmInbox/' + me), (snap) => {
     const all = snap.val() || {};
     inbox = Object.fromEntries(Object.entries(all).filter(([key]) => !isBlocked(key)));
@@ -130,10 +144,10 @@ export function notePlayers(room) {
 }
 
 // ---------- blocking and reporting ----------
-// A block is kept on this device, per player: their table chat, friend
-// requests and messages are hidden, their voice is silenced, and any
-// friendship is ended. Reports go to the house: to the database when it
-// takes them, otherwise as a ready-made email to the feedback address.
+// A block is kept with the account (and copied on this device): their
+// table chat, friend requests and messages are hidden, their voice is
+// silenced, and any friendship is ended. Reports go to the house in the
+// database, or as a ready-made email to the feedback address if that fails.
 const FEEDBACK_EMAIL = 'feedback@nvgrcasino.com';
 
 export function isBlocked(key) { return !!key && !!loadLocal('blocked', {})[key]; }
@@ -154,6 +168,7 @@ export async function blockPlayer(key, name) {
   // Ends any friendship and clears what they've sent; best effort, as the
   // block itself already holds on this device.
   await Promise.all([
+    set(ref(db, `accounts/${me}/blocked/${key}`), all[key]),
     isFriend(key) ? removeFriend(key) : null,
     remove(ref(db, `friendRequests/${me}/${key}`)),
     remove(ref(db, `dmInbox/${me}/${key}`)),
@@ -165,6 +180,7 @@ export function unblockPlayer(key) {
   const all = loadLocal('blocked', {});
   delete all[key];
   saveLocal('blocked', all);
+  if (session.uid) remove(ref(db, `accounts/${safeKey(session.uid)}/blocked/${key}`)).catch(() => {});
   refresh();
 }
 

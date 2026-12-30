@@ -165,7 +165,7 @@ async function onClick(e) {
       st.note = st.kind === 'bug' ? 'Thank you. Your report has been sent to the team.' : 'Thank you. Your suggestion has been sent to the team.';
       if (ta) ta.value = '';
     } catch {
-      // Until the database takes reports, the phone's email does.
+      // If the database can't take it (offline, say), the phone's email does.
       const subject = encodeURIComponent(st.kind === 'bug' ? 'NVGR Casino: a problem' : 'NVGR Casino: a suggestion');
       const body = encodeURIComponent(`${text}\n\n— ${report.name}, ${report.platform}${BUILD ? `, version 1.0.${BUILD}` : ''}`);
       window.location.href = `mailto:${FEEDBACK_EMAIL}?subject=${subject}&body=${body}`;
