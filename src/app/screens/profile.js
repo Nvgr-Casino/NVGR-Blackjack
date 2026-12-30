@@ -1,6 +1,7 @@
-// The player profile card, the daily bonus and the level-up notice. Each is
-// an overlay of its own over whatever screen is showing, so a profile can
-// open from the lobby, the friends list or a search without leaving it.
+// The player profile card and the level-up notice. The card is an overlay
+// of its own over whatever screen is showing, so a profile can open from
+// the lobby, the friends list or a search without leaving it. Rewards (the
+// daily bonus, level gifts) live in their own screen: rewards.js.
 
 import { ref, get } from 'firebase/database';
 import { db } from '../../firebase/config.js';
@@ -9,7 +10,7 @@ import { safeKey } from '../roomLogic.js';
 import * as S from '../session.js';
 import * as Social from '../social.js';
 import * as P from '../progress.js';
-import { goldShower } from '../celebrate.js';
+import { openRewards } from './rewards.js';
 
 const fmt = (n) => Math.round(n || 0).toLocaleString();
 const short = (n) => n >= 1e6 ? `${+(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : n >= 1e4 ? `${Math.round(n / 1e3)}K` : fmt(n);
@@ -96,8 +97,6 @@ function ring(frac, level) {
 function cardHtml() {
   if (!open.data) return `<div class="pf-card pf-loading"><div class="pf-spinner"></div></div>`;
   const v = view();
-  const bonus = P.bonusState();
-  const gifts = P.giftsWaiting();
   const chipsImg = `${import.meta.env.BASE_URL}assets/ui/chips-stack.webp`;
   const stat = (icon, label, value) => `<li><span class="pf-li">${LI[icon]}</span><span class="pf-stat-label">${label}</span><b>${value}</b></li>`;
   const lvlTile = `
@@ -109,25 +108,6 @@ function cardHtml() {
         ${v.lp ? `<span class="pf-tile-sub">${fmt(v.lp.into)} of ${fmt(v.lp.need)} XP to level ${v.level + 1}</span>` : ''}
       </div>
     </div>`;
-  const dots = Array.from({ length: 7 }, (_, i) => `<i class="${i + 1 < bonus.day || (!bonus.ready && i + 1 === bonus.day) ? 'done' : i + 1 === bonus.day ? 'now' : ''}"></i>`).join('');
-  const ownTiles = open.own ? `
-    <div class="pf-tile">
-      <div class="pf-tile-text">
-        <span class="pf-tile-label">Daily bonus</span>
-        <span class="pf-dots">${dots}</span>
-        <span class="pf-tile-value">Day ${bonus.day} of 7</span>
-      </div>
-      ${bonus.ready ? `<button class="pf-btn" data-pf="bonus">Collect ${short(bonus.amount)}</button>` : `<span class="pf-tile-sub pf-right">Next in ${until(bonus.nextAt)}</span>`}
-    </div>
-    <div class="pf-tile">
-      <span class="pf-li pf-li-lg">${LI.gift}</span>
-      <div class="pf-tile-text">
-        <span class="pf-tile-label">Level gift</span>
-        <span class="pf-tile-value">${short(gifts > 1 ? P.allGiftsTotal() : P.nextGift())} chips</span>
-        <span class="pf-tile-sub">${gifts > 1 ? `${gifts} gifts ready to open` : gifts ? '1 gift ready to open' : `Unlocks at level ${P.prog.giftsClaimed + 2}`}</span>
-      </div>
-      ${gifts > 1 ? `<button class="pf-btn" data-pf="gifts">Collect all</button>` : gifts ? `<button class="pf-btn" data-pf="gift">Open</button>` : ''}
-    </div>` : '';
   return `
     <div class="pf-card" role="dialog" aria-modal="true" aria-label="Player profile">
       <header class="pf-titlebar">
@@ -159,7 +139,8 @@ function cardHtml() {
           ${open.own ? stat('users', 'Friends', `${Social.friends.length}<small> · ${Social.friends.filter((f) => f.online).length} online</small>`) : ''}
         </ul>
       </section>
-      <section class="pf-tiles ${open.own ? '' : 'one'}">${lvlTile}${ownTiles}</section>
+      <section class="pf-tiles one">${lvlTile}</section>
+      ${open.own && P.prog.loaded && (P.bonusState().ready || P.giftsWaiting()) ? '<div class="pf-actions"><button class="pf-btn ghost pf-rewards-link" data-pf="rewards">Rewards are waiting</button></div>' : ''}
       ${open.own ? '' : `<div class="pf-actions">${friendAction(open.key, v.name)}</div>`}
       ${open.note ? `<p class="pf-note">${esc(open.note)}</p>` : ''}
     </div>`;
@@ -170,17 +151,6 @@ function seenText(online, lastSeen) {
   const label = Social.lastSeenLabel({ online, lastSeen });
   if (online) return 'Online now';
   return /ago$/.test(label) ? 'Last seen ' + label : label === 'Just now' ? 'Last seen just now' : label;
-}
-
-function until(t) {
-  const ms = Math.max(0, t - Date.now()), h = Math.floor(ms / 3600000), m = Math.floor((ms % 3600000) / 60000);
-  return h ? `${h}h ${m}m` : `${m}m`;
-}
-
-async function giveChips(n) {
-  S.session.chips += n;
-  await S.saveAccountChips(S.session.uid, S.session.name, S.session.chips).catch(() => {});
-  S.refresh();
 }
 
 function draw() {
@@ -204,12 +174,10 @@ async function onClick(e) {
   const act = b.dataset.pf;
   const v = view();
   if (act === 'close') return closeProfile();
+  if (act === 'rewards') { closeProfile(); openRewards(); return; }
   open.busy = true;
   try {
-    if (act === 'bonus') { const n = await P.claimBonus(giveChips); if (n) { open.note = `${fmt(n)} chips added to your balance.`; goldShower(b); } }
-    else if (act === 'gift') { const n = await P.claimGift(giveChips); if (n) { open.note = `Level gift opened: ${fmt(n)} chips added.`; goldShower(b); } }
-    else if (act === 'gifts') { const k = P.giftsWaiting(); const n = await P.claimAllGifts(giveChips); if (n) { open.note = `${k} level gifts opened: ${fmt(n)} chips added.`; goldShower(b); } }
-    else if (act === 'add') { await Social.sendFriendRequest(open.key, v.name); open.note = 'Friend request sent.'; }
+    if (act === 'add') { await Social.sendFriendRequest(open.key, v.name); open.note = 'Friend request sent.'; }
     else if (act === 'accept') { await Social.acceptRequest(open.key, v.name); open.note = `You and ${v.name} are now friends.`; }
     else if (act === 'dm') { const k = open.key; closeProfile(); Social.openDm(k, v.name); return; }
   } catch {
@@ -227,46 +195,12 @@ async function onFile(e) {
   draw();
 }
 
-// ---------- the daily bonus ----------
-let bonusShown = false;
-export function maybeShowBonus() {
-  if (bonusShown || !P.prog.loaded || !S.session.uid) return;
-  const st = P.bonusState();
-  if (!st.ready) return;
-  bonusShown = true;
-  const el = document.createElement('div');
-  el.className = 'pf-overlay';
-  el.id = 'bonusOverlay';
-  const days = P.BONUS.map((amt, i) => {
-    const d = i + 1, cls = d < st.day ? 'done' : d === st.day ? 'today' : '';
-    return `<div class="bn-day ${cls}"><span class="bn-label">Day ${d}</span><span class="bn-amt">${short(amt)}</span>${d < st.day ? '<span class="bn-tick">&#10003;</span>' : ''}</div>`;
-  }).join('');
-  el.innerHTML = `
-    <div class="pf-card bn-card" role="dialog" aria-modal="true" aria-label="Daily bonus">
-      <header class="pf-titlebar"><span class="pf-rule"></span><h2>Daily Bonus</h2><span class="pf-rule"></span></header>
-      <h3 class="bn-title">Day ${st.day} of 7</h3>
-      <p class="bn-sub">Come back every day: the bonus grows each day of the week, up to ${short(P.BONUS[6])} on day 7.</p>
-      <div class="bn-days">${days}</div>
-      <button class="pf-btn lg" data-bn="collect">Collect ${fmt(st.amount)} chips</button>
-    </div>`;
-  el.addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-bn]');
-    if (!b) return;
-    b.disabled = true;
-    const n = await P.claimBonus(giveChips).catch(() => 0);
-    b.textContent = n ? `${fmt(n)} chips added` : 'Please try again';
-    if (n) goldShower(b);
-    setTimeout(() => el.remove(), n ? 1600 : 1500);
-  });
-  document.body.appendChild(el);
-}
-
 // ---------- level up ----------
 P.setLevelUpListener((level) => {
   const el = document.createElement('div');
   el.className = 'lvl-toast';
-  el.innerHTML = `<span class="lvl-crown">${IC.crown}</span><span><strong>Level ${level}</strong><small>A ${short(P.giftFor(level))} gift is waiting in your profile.</small></span>`;
-  el.addEventListener('click', () => { el.remove(); openProfile(); });
+  el.innerHTML = `<span class="lvl-crown">${IC.crown}</span><span><strong>Level ${level}</strong><small>A ${short(P.giftFor(level))} gift is waiting in Rewards.</small></span>`;
+  el.addEventListener('click', () => { el.remove(); openRewards('gifts'); });
   document.body.appendChild(el);
   setTimeout(() => el.remove(), 6000);
 });

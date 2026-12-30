@@ -249,7 +249,12 @@ export function initScene(canvas) {
     // As dense as reaches about 85% at the distance the room's old linear
     // fog was full.
     scene.fog.density = l.fogDensity ?? 1.38 / (l.fogFar ?? 44);
-    if (atmosphere) atmosphere.userData.setLight(l.key, key.position.y - 0.05);
+    if (atmosphere) {
+      atmosphere.userData.setLight(l.key, key.position.y - 0.05);
+      // The lobby stays clear: a lit column of haze in the middle of an
+      // otherwise clear room reads as a fault, not as air.
+      atmosphere.visible = !room.userData.theme.clearAir;
+    }
   }
   // The haze and dust in the table's light (atmosphere.js).
   let atmosphere = null;
@@ -817,7 +822,7 @@ export function initScene(canvas) {
   }
   function frameExtras(now) {
     for (let i = 0; i < blobUpdates.length; i++) blobUpdates[i]();
-    if (atmosphere) atmosphere.userData.update(now / 1000);
+    if (atmosphere && atmosphere.visible) atmosphere.userData.update(now / 1000);
   }
   animate();
 

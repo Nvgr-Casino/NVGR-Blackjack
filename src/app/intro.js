@@ -20,7 +20,7 @@ const RING_R = 92;
 const RING_C = 2 * Math.PI * RING_R;
 
 const TIPS = [
-  'The daily bonus grows every day of the week you come back.',
+  'Your daily bonus and level gifts wait for you in Rewards.',
   'Every level brings a gift of chips, and every tenth a large one.',
   'Choose a table to pick your seat, your stakes and who you sit with.',
   'Host a private table and share its code with your friends.',
@@ -76,7 +76,7 @@ export function createIntro() {
           <div class="il-disc"><img class="il-crest" src="${LOGO_URL}" alt="NVGR Casino"></div>
         </div>
         <span class="il-pct">0%</span>
-        <span class="il-games">Blackjack · Hold'em · Roulette · Baccarat · Craps · Slots</span>
+        <span class="il-games">Blackjack · Teen Patti · Rummy · Hold'em · Roulette<br>Baccarat · Craps · Slots · Liftoff</span>
       </div>
       <p class="il-tip"><span>${esc(TIPS[0])}</span></p>
       <span class="intro-credit">NVGR Casino</span>

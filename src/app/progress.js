@@ -49,8 +49,11 @@ export const prog = {
 };
 const counts = {};   // games played by game, for the favourite
 
-let onChange = () => {};
-export function setProgressListener(fn) { onChange = fn; }
+// Screens that follow the player's progress (the profile, the rewards).
+const listeners = new Set();
+const onChange = () => listeners.forEach((fn) => { try { fn(); } catch { /* a closed screen */ } });
+export function setProgressListener(fn) { listeners.add(fn); }
+export const addProgressListener = setProgressListener;
 
 export async function loadProgress(uid, name) {
   const key = safeKey(uid);

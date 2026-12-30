@@ -21,6 +21,8 @@ const ARC_R = m(9);
 
 export const LOBBY_THEME = {
   name: 'Lobby',
+  // No haze in the light (scene.js).
+  clearAir: true,
   tableGlow: 0xffd896,
   light: {
     sky: 0xf0e0e3, ground: 0x3a1820, fill: 1.0,
@@ -334,7 +336,7 @@ function centrepiece(room) {
   body.position.y = m(0.22);
   g.add(body);
   const top = plinth(body, m(0.62), m(0.62));
-  place(body, 'gothic_statue', { y: top, yaw: 0, size: 1.05 });
+  place(body, 'gothic_statue', { y: top, yaw: 0, size: 1.35 });
 }
 
 function gallery(room) {
@@ -349,17 +351,18 @@ function gallery(room) {
     g.rotation.y = -t;
     room.add(g);
     if (kind === 'bust') {
-      const top = plinth(g, m(1.05), m(0.42));
-      place(g, 'marble_bust_01', { y: top, yaw: 0, size: 2.7 });
+      const top = plinth(g, m(1.15), m(0.46));
+      place(g, 'marble_bust_01', { y: top, yaw: 0, size: 3.5 });
       place(g, 'sofa_03', { z: m(1.9), yaw: 0, size: 0.9 });
     } else {
-      const top = plinth(g, m(1.3), m(0.5));
-      place(g, 'horse_statue_01', { y: top, yaw: Math.PI / 2, size: 7.5 });
+      const top = plinth(g, m(1.35), m(0.56));
+      place(g, 'horse_statue_01', { y: top, yaw: Math.PI / 2, size: 9.5 });
     }
   };
   [-1, 1].forEach((side) => {
-    vignette(m(7.4), side * 0.6, 'bust');
-    vignette(m(6.6), side * 1.05, 'horse');
+    // A little forward of the wall, so they read at their size.
+    vignette(m(6.4), side * 0.6, 'bust');
+    vignette(m(6.2), side * 1.05, 'horse');
   });
   centrepiece(room);
   portraits(room, at);

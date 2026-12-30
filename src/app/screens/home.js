@@ -29,8 +29,9 @@ import * as Rummy from '../rummySession.js';
 import { TP_STAKES, limitsFor } from '../../teenpatti/rules.js';
 import { RUMMY_STAKES, MAX_POINTS } from '../../rummy/rules.js';
 import { GAME_LIST } from '../../slots/games.js';
-import { prog as P, levelFor, giftsWaiting, bonusState } from '../progress.js';
-import { openProfile, maybeShowBonus } from './profile.js';
+import { prog as P, levelFor } from '../progress.js';
+import { openProfile } from './profile.js';
+import { openRewards, rewardsWaiting } from './rewards.js';
 import { openTablePicker, PICKER_GAMES } from './tablePicker.js';
 import { openSettings } from './settings.js';
 import { openLeaderboard } from './leaderboardScreen.js';
@@ -117,6 +118,7 @@ function nav() {
       <button class="nav-brand" data-go="home" aria-label="NVGR Casino lobby">${brandMark('nav-logo')}<span class="nav-name">NVGR Casino</span></button>
       <nav class="nav-links">
         <button class="nav-link ${S.lobbyGame === 'leaderboard' ? 'on' : ''}" data-go="leaderboard">Leaderboard</button>
+        <button class="nav-link" id="rewardsBtn">Rewards${rewardsWaiting() ? ` <span class="count">${rewardsWaiting()}</span>` : ''}</button>
         <button class="nav-link" id="characterBtn">Character</button>
         <button class="nav-link" id="friendsBtn">Friends${friendCount ? ` <span class="count">${friendCount}</span>` : ''}</button>
         <button class="nav-link" id="signOutBtn">Sign out</button>
@@ -192,6 +194,7 @@ const ICON = {
   crown: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l4 4 4-6 4 6 4-4-1.5 10h-13zM6 20h12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   friends: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M15.5 5.6a3 3 0 0 1 0 5.8M17.5 14.4c1.6.6 2.7 2.2 3 4.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
   person: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5 20c.8-3.8 3.6-6 7-6s6.2 2.2 7 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  gift: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16v10H4zM3 7h18v3H3zM12 7v13M12 7C10 3.5 6.6 3.8 6.9 5.8 7.1 7 10 7 12 7zm0 0c2-3.5 5.4-3.2 5.1-1.2-.2 1.2-3.1 1.2-5.1 1.2z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   exit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-4M10 8l-4 4 4 4M6 12h9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   left: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   right: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -225,7 +228,7 @@ function homePage() {
       <button class="stage-side right" id="stageNext" aria-label="${esc(next.name)}"><span id="stageNextName">${esc(next.name)}</span>${ICON.right}</button>
 
       <div class="stage-actions" id="stageActions">
-        <button class="btn btn-primary btn-lg stage-play" id="stagePlay">Play now</button>
+        <button class="btn btn-primary btn-lg stage-play" id="stagePlay">Play</button>
         <button class="btn btn-ghost stage-tables" id="stageTables">${esc(g.more || 'Tables')}</button>
       </div>
       <div class="stage-dots" id="stageDots">${FLOOR.map((x, i) => `<button class="stage-dot ${i === carouselIndex() ? 'on' : ''}" data-dot="${i}" aria-label="${esc(x.name)}"></button>`).join('')}</div>
@@ -239,9 +242,9 @@ function homePage() {
           </div>
           ${rank ? `<span class="stage-rank">#${rank}</span>` : ''}
           ${P.loaded ? `<span class="stage-level">Lv ${levelFor(P.xp)}</span>` : ''}
-          ${P.loaded && (giftsWaiting() || bonusState().ready) ? '<i class="stage-badge">!</i>' : ''}
         </button>
         <nav class="stage-icons">
+          <button class="stage-icon ${rewardsWaiting() ? 'has-reward' : ''}" id="rewardsBtn">${ICON.gift}<span>Rewards</span>${rewardsWaiting() ? `<i class="stage-badge">${rewardsWaiting()}</i>` : ''}</button>
           <button class="stage-icon" data-go="tournaments">${ICON.trophy}<span>Tournaments</span></button>
           <button class="stage-icon" data-open-lb>${ICON.crown}<span>Leaderboard</span></button>
           <button class="stage-icon" id="friendsBtn">${ICON.friends}<span>Friends</span>${friendCount ? `<i class="stage-badge">${friendCount}</i>` : ''}</button>
@@ -337,6 +340,10 @@ function attachStage() {
   });
   on('stagePlay', async () => {
     const id = FLOOR[carouselIndex()].id;
+    // Most games ask how to play first (playSheet); Liftoff and the slots
+    // have one way in.
+    if (id === 'slots') { go('slots'); return; }
+    if (openPlay(id)) return;
     // The floor fades out while a seat is found; main.js lifts the
     // curtain on the table, or here if no seat came of it.
     Curtain.drop('Taking your seat…');
@@ -1051,6 +1058,89 @@ function joinSheet(game) {
     </div>`;
 }
 
+// ---------- choosing how to play ----------
+// Play opens this: first who to play with (players online, the house's
+// players, or friends at a private table), then the table. A game with one
+// way to play goes straight to its tables; nothing seats the player until
+// they have chosen.
+const PLAY_MODES = {
+  blackjack: ['online', 'friends'],
+  holdem: ['online', 'house', 'friends'],
+  roulette: ['online', 'house', 'friends'],
+  baccarat: ['online', 'house', 'friends'],
+  craps: ['online', 'house', 'friends'],
+  teenpatti: ['house'],
+  rummy: ['house'],
+};
+const PLAY_NAMES = { blackjack: 'Blackjack', holdem: "Texas Hold'em", roulette: 'Roulette', baccarat: 'Baccarat', craps: 'Craps', teenpatti: 'Teen Patti', rummy: 'Rummy' };
+// Real balance at the house's own tables; practice chips at the others'.
+const ON_BALANCE = ['teenpatti', 'rummy'];
+const MODE_ICON = {
+  online: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.4 3.9 5.2 3.9 8.5s-1.3 6.1-3.9 8.5M12 3.5C9.4 5.9 8.1 8.7 8.1 12s1.3 6.1 3.9 8.5"/></svg>',
+  house: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="2.5"/><path d="M12 7V4M9 12h.01M15 12h.01M9 16h6"/></svg>',
+  friends: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M15.5 5.6a3 3 0 0 1 0 5.8M17.5 14.4c1.6.6 2.7 2.2 3 4.6"/></svg>',
+};
+function playModeText(game, mode) {
+  if (mode === 'online') return ['With players online', 'Choose a table and sit down with other players.'];
+  if (mode === 'friends') return ['With friends', 'Host a private table, or join one with its code.'];
+  return ON_BALANCE.includes(game)
+    ? ['With house players', 'The house fills the table, ready any time · on your real balance.']
+    : ['With house players', 'Computer players, ready any time · practice chips, your balance is not touched.'];
+}
+function houseStakes(game) {
+  if (game === 'teenpatti') return TP_STAKES.map((st) => { const L = limitsFor(st.boot); return [st.name, `Boot ${short(st.boot)} · buy-in ${short(L.buyIn)}`]; });
+  if (game === 'rummy') return RUMMY_STAKES.map((st) => [st.name, `${short(st.point)} a point · at most ${short(st.point * MAX_POINTS)} a deal`]);
+  if (game === 'holdem') return POKER_STAKES.map((st, i) => [ROOM_NAMES[i], `Blinds ${short(st.sb)} / ${short(st.bb)}`]);
+  return TABLE_STAKES.map((st, i) => [ROOM_NAMES[i], `Bets ${short(st.min)} – ${short(st.max)}`]);
+}
+function playSheet(game) {
+  const modes = PLAY_MODES[game] || [];
+  const step = sheet.step || (modes.length === 1 ? 'house' : 'mode');
+  const theme = ['holdem', 'roulette', 'baccarat', 'craps'].includes(game) ? game : 'blackjack';
+  const back = modes.length > 1 && step !== 'mode' ? '<button class="play-back" data-play-step="mode" aria-label="Back">&#8249;</button>' : '';
+  if (step === 'mode') {
+    return `
+    <div class="sheet-band theme-${theme}">
+      <span class="tt-room">${esc(PLAY_NAMES[game])}</span>
+      <h2 class="ls-title play-title">How would you like to play?</h2>
+    </div>
+    <div class="sheet-body play-modes">
+      ${modes.map((m) => { const [t, sub] = playModeText(game, m); return `
+        <button class="play-mode" data-play-mode="${m}">
+          <span class="play-mode-icon">${MODE_ICON[m]}</span>
+          <span class="play-mode-text"><b>${t}</b><small>${sub}</small></span>
+          ${chevron}
+        </button>`; }).join('')}
+    </div>`;
+  }
+  const bots = sheet.bots || 3;
+  return `
+    <div class="sheet-band theme-${theme}">
+      ${back}
+      <span class="tt-room">${esc(PLAY_NAMES[game])} · with house players</span>
+      <h2 class="ls-title play-title">Choose your table</h2>
+    </div>
+    <div class="sheet-body">
+      ${game === 'holdem' ? `
+        <span class="status-title">Opponents</span>
+        <div class="segmented play-bots">${[1, 2, 3, 4, 5].map((n) => `<button class="seg ${n === bots ? 'active' : ''}" data-play-bots="${n}">${n}</button>`).join('')}</div>` : ''}
+      <ul class="rows play-stakes">${houseStakes(game).map(([name, sub], i) => `
+        <li><button class="row" data-play-stake="${i}">
+          <span class="felt-dot tp-dot tier-${Math.min(i, 5)}"></span>
+          <span class="row-main"><span class="row-title">${esc(name)}</span><span class="row-sub">${sub}</span></span>
+          <span class="pill live">Play</span>
+          ${chevron}
+        </button></li>`).join('')}</ul>
+      <p class="play-note">${ON_BALANCE.includes(game) ? 'Played on your real balance.' : 'Practice chips: your balance is not touched.'}</p>
+    </div>`;
+}
+/** Opens the choice of how to play `game`; games with no choice start or open as before. */
+export function openPlay(game) {
+  if (!PLAY_MODES[game]) return false;
+  openSheet({ kind: 'play', key: game });
+  return true;
+}
+
 function sheetHtml() {
   if (!sheet) return '';
   let inner = '';
@@ -1061,6 +1151,7 @@ function sheetHtml() {
   else if (sheet.kind === 'craps') { const t = (S.crapsTables || []).find((x) => x.code === sheet.key); if (t) inner = crapsSheet(t); }
   else if (sheet.kind === 'baccarat') { const t = (S.baccaratTables || []).find((x) => x.code === sheet.key); if (t) inner = baccaratSheet(t); }
   else if (sheet.kind === 'join') inner = joinSheet(sheet.key);
+  else if (sheet.kind === 'play') inner = playSheet(sheet.key);
   if (!inner) return '';
   return `
     <div class="overlay" id="sheetOverlay">
@@ -1132,7 +1223,7 @@ export function attachHome() {
   on('myProfileBtn', () => openProfile());
   on('settingsBtn', openSettings);
   all('[data-open-lb]', (el) => { el.onclick = openLeaderboard; });
-  if (S.lobbyGame === 'home') maybeShowBonus();
+  on('rewardsBtn', () => openRewards());
   on('friendsBtn', () => S.goToScreen('friends'));
   on('characterBtn', () => S.goToScreen('character'));
   on('refreshLobbyBtn', () => { lastReload = Date.now(); S.loadLobby(); });
@@ -1208,6 +1299,34 @@ export function attachHome() {
     if (!id) return;
     if (gameOf(id) === 'blackjack') OfflineBJ.startBjTournament(id);
     else Offline.startTournament(id);
+  });
+  // Choosing how to play.
+  const seatHere = (fn) => async () => { sheet = null; Curtain.drop('Taking your seat…'); try { await fn(); } catch (e) { /* said on the page */ } if (S.session.screen !== 'table') Curtain.lift(0); };
+  all('[data-play-mode]', (el) => {
+    el.onclick = () => {
+      const game = sheet && sheet.key;
+      const mode = el.dataset.playMode;
+      if (!game) return;
+      if (mode === 'online') { sheet = null; S.refresh(); openTablePicker(game); }
+      else if (mode === 'friends') openSheet({ kind: 'join', key: game === 'blackjack' ? 'bj' : game });
+      else openSheet({ ...sheet, step: 'house' });
+    };
+  });
+  all('[data-play-step]', (el) => { el.onclick = () => openSheet({ ...sheet, step: el.dataset.playStep }); });
+  all('[data-play-bots]', (el) => { el.onclick = () => openSheet({ ...sheet, bots: Number(el.dataset.playBots) }); });
+  all('[data-play-stake]', (el) => {
+    el.onclick = () => {
+      const game = sheet && sheet.key, i = Number(el.dataset.playStake), bots = (sheet && sheet.bots) || 3;
+      const start = {
+        teenpatti: () => TeenPatti.startTeenPatti(i),
+        rummy: () => Rummy.startRummy(i),
+        holdem: () => Offline.startPractice(i, bots),
+        roulette: () => Roulette.startPractice(i),
+        baccarat: () => Baccarat.startPractice(i),
+        craps: () => Craps.startPractice(i),
+      }[game];
+      if (start) seatHere(start)();
+    };
   });
   all('[data-tour-game]', (el) => { el.onclick = () => { tourGame = el.dataset.tourGame; S.refresh(); }; });
   all('[data-bj-format]', (el) => { el.onclick = () => { bjFormat = el.dataset.bjFormat; S.refresh(); }; });
