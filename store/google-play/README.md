@@ -34,9 +34,9 @@ console asks for it.
    * Play Console → *Test and release → App integrity → App signing*: copy the **SHA-1** and **SHA-256** of the *App signing key certificate*.
    * Firebase console → project *table-stakes-blackjack* → Project settings → Android app `com.nvgr.casino` → **Add fingerprint**, and paste both.
    * Download the new `google-services.json` and replace `android/app/google-services.json`. (Or send it to Claude to commit.)
-6. **Optional: guest play.**
-   * Firebase console → Authentication → Sign-in method → enable **Anonymous**.
-   * Then set `GUEST_PLAY = true` in `src/app/screens/auth.js`. The "Play as guest" button is hidden until this is done, because it showed an error.
+6. **Guest play: done (30 Dec 2026).**
+   * Anonymous sign-in is on in Firebase and `GUEST_PLAY = true` in `src/app/screens/auth.js`.
+   * Because anyone can play as a guest, the Play Console *Sign-in details* answer is "No part of the app is restricted".
 
 ---
 
@@ -97,7 +97,7 @@ NVGR Casino is intended for players aged 18 and over. Practice or success at soc
 |---|---|
 | Privacy policy | `https://nvgrcasino.com/privacy.html` |
 | Ads | **No**, the app does not contain ads |
-| App access | **All functionality is available without special access.** Reviewers sign in with any Google account, or create an email account on the sign-in screen (if Google asks for credentials, make a test email account and enter it here) |
+| Sign-in details (was App access) | **No part of the app is restricted**: reviewers tap *Play as guest* |
 | Content rating | See section 4 |
 | Target audience | **18 and over** only. Not appealing to children: No |
 | News app | No |
@@ -178,7 +178,7 @@ Notes for the form:
   * the sign-in itself.
 * **A public deletion page** at `/delete-account.html`, linked from the Privacy Policy and Terms.
 * **18+ notice** on the sign-in screen: virtual chips only, no cash value.
-* **Hidden "Play as guest" button**, because it failed while anonymous sign-in is off in Firebase.
+* **"Play as guest"**: a one-tap anonymous account, so players and Google's reviewers can play without signing up.
 * **Updated Privacy Policy and Terms** (18 December 2026).
 
 ## 8. Known risks to review before monetising
